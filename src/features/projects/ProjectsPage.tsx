@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { ChartPie, CircleCheck, Copy, Ellipsis, PencilRuler, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ChartPie, CircleCheck, Copy, Ellipsis, Info, PencilRuler, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useStore } from "../../store/AppStore";
 import { AppShell } from "../../components/AppShell";
 import { PlanThumbnail } from "../../components/PlanThumbnail";
@@ -137,7 +137,7 @@ function ProjectCard({
   onAnalyze: () => void;
   onOpen: () => void;
 }) {
-  const a = analyzeLayout({ width: p.roomWidth, length: p.roomLength }, p.items);
+  const a = analyzeLayout({ width: p.roomWidth, length: p.roomLength }, p.items, p.openings);
   return (
     <li className="group relative">
       <article className="relative flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-panel transition group-hover:border-bluegray group-focus-within:border-steel">
@@ -148,6 +148,7 @@ function ProjectCard({
             roomWidth={p.roomWidth}
             roomLength={p.roomLength}
             items={p.items}
+            openings={p.openings}
             furnitureById={furnitureById}
             className="absolute inset-4 h-[calc(100%-2rem)] w-[calc(100%-2rem)] drop-shadow-[0_6px_10px_rgb(32_56_78/0.10)]"
           />
@@ -165,7 +166,12 @@ function ProjectCard({
                 </Badge>
               ) : (
                 <Badge tone="danger">
-                  <TriangleAlert className="size-3" aria-hidden /> {a.issueCount} issue{a.issueCount === 1 ? "" : "s"}
+                  <TriangleAlert className="size-3" aria-hidden /> {a.issueCount} to fix
+                </Badge>
+              )}
+              {a.blockedDoorIds.size > 0 && (
+                <Badge tone="amber">
+                  <Info className="size-3" aria-hidden /> Door blocked
                 </Badge>
               )}
               <span className="text-[12px] text-muted">

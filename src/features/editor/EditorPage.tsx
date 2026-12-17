@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate, useParams } from "react-router";
+import { Link, useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft,
   ChartPie,
   CircleCheck,
   Copy,
+  DoorOpen,
+  FlipHorizontal2,
+  Info,
   Magnet,
   Maximize,
   Plus,
@@ -18,18 +21,18 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type { PlacedItem, Project, Rotation } from "../../types";
+import type { Opening, PlacedItem, Project, Rotation, Wall } from "../../types";
 import { useStore, type ProjectDraft } from "../../store/AppStore";
-import { analyzeLayout, roundMm, snapTo } from "../../lib/geometry";
+import { analyzeLayout, roundMm, snapTo, wallLength, type RoomSize } from "../../lib/geometry";
 import { LIMITS } from "../../lib/validation";
 import { fmtDims } from "../../lib/format";
 import { LogoMark } from "../../components/Logo";
 import { TopBar } from "../../components/AppShell";
 import { Badge, Button, Dialog, IconButton, Menu, Sheet, cx, useToast } from "../../components/ui";
 import { CatalogPanel } from "./CatalogPanel";
-import { ItemProperties, RoomProperties } from "./PropertiesPanel";
+import { ItemProperties, OpeningGlyph, OpeningProperties, RoomProperties } from "./PropertiesPanel";
 import { EditorCanvas, SNAP_STEP, clampZoom, type View } from "./EditorCanvas";
-import { describeIssues, itemLabels } from "./issues";
+import { describeIssues, itemLabels, openingLabels, type Issue } from "./issues";
 import { useHistory } from "./useHistory";
 import { NotFoundPage } from "../../components/NotFoundPage";
 
@@ -44,8 +47,39 @@ function useMediaQuery(q: string) {
   return m;
 }
 
-const toDraft = (p: Project): ProjectDraft => ({ name: p.name, roomWidth: p.roomWidth, roomLength: p.roomLength, items: p.items });
+const toDraft = (p: Project): ProjectDraft => ({ name: p.name, roomWidth: p.roomWidth, roomLength: p.roomLength, items: p.items, openings: p.openings });
 const nextRotation = (r: Rotation): Rotation => (((r + 90) % 360) as Rotation);
+
+const OPENING_DEFAULT_WIDTH = { door: 0.9, window: 1.2 } as const;
+
+/** Keep every opening on its wall after the room shrinks. */
+function fitOpenings(openings: Opening[], room: RoomSize): Opening[] {
+  return openings.map((o) => {
+    const len = wallLength(o.wall, room);
+    const width = roundMm(Math.min(o.width, len));
+    const offset = roundMm(Math.min(Math.max(0, o.offset), len - width));
+    return width === o.width && offset === o.offset ? o : { ...o, width, offset };
+  });
+}
+
+/** Find a free spot for a new door/window: prefer the bottom wall for doors, top for windows, centred, not on top of another opening. */
+function findSlot(kind: Opening["kind"], openings: Opening[], room: RoomSize): { wall: Wall; offset: number; width: number } {
+  const order: Wall[] = kind === "door" ? ["bottom", "left", "right", "top"] : ["top", "right", "left", "bottom"];
+  const width0 = OPENING_DEFAULT_WIDTH[kind];
+  for (const wall of order) {
+    const len = wallLength(wall, room);
+    const width = Math.min(width0, len);
+    const taken = openings.filter((o) => o.wall === wall).map((o) => [o.offset - 0.1, o.offset + o.width + 0.1] as const);
+    const centre = (len - width) / 2;
+    const candidates = [centre, ...Array.from({ length: Math.floor(len / 0.1) + 1 }, (_, i) => i * 0.1)].filter((c) => c >= 0 && c + width <= len + 1e-9);
+    candidates.sort((a, b) => Math.abs(a - centre) - Math.abs(b - centre));
+    const free = candidates.find((c) => taken.every(([a, b]) => c + width <= a || c >= b));
+    if (free !== undefined) return { wall, offset: roundMm(free), width: roundMm(width) };
+  }
+  const len = wallLength(order[0]!, room);
+  const width = Math.min(width0, len);
+  return { wall: order[0]!, offset: roundMm((len - width) / 2), width: roundMm(width) };
+}
 
 export default function EditorPage() {
   const { projectId } = useParams();
@@ -66,7 +100,13 @@ function Editor({ project }: { project: Project }) {
   const draft = history.present;
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const want = searchParams.get("select");
+    return want && (project.items.some((i) => i.id === want) || project.openings.some((o) => o.id === want)) ? want : null;
+  });
+  const skipKey = `bp-openings-skip-${project.id}`;
+  const [setupSkipped, setSetupSkipped] = useState(() => localStorage.getItem(skipKey) === "1");
   const [snap, setSnap] = useState(() => localStorage.getItem("bp-snap") === "1");
   const [view, setViewState] = useState<View>({ zoom: 1, panX: 0, panY: 0 });
   const setView = useCallback((fn: (v: View) => View) => setViewState(fn), []);
@@ -78,15 +118,21 @@ function Editor({ project }: { project: Project }) {
   useEffect(() => localStorage.setItem("bp-snap", snap ? "1" : "0"), [snap]);
 
   const room = { width: draft.roomWidth, length: draft.roomLength };
-  const analysis = useMemo(() => analyzeLayout({ width: draft.roomWidth, length: draft.roomLength }, draft.items), [draft.roomWidth, draft.roomLength, draft.items]);
+  const analysis = useMemo(
+    () => analyzeLayout({ width: draft.roomWidth, length: draft.roomLength }, draft.items, draft.openings),
+    [draft.roomWidth, draft.roomLength, draft.items, draft.openings],
+  );
   const labels = useMemo(() => itemLabels(draft.items, furnitureById), [draft.items, furnitureById]);
-  const issues = useMemo(() => describeIssues(draft.items, analysis, labels, room), [draft.items, analysis, labels, room.width, room.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const doorLabels = useMemo(() => openingLabels(draft.openings), [draft.openings]);
+  const issues = useMemo(() => describeIssues(draft.items, analysis, labels, room, doorLabels), [draft.items, analysis, labels, doorLabels, room.width, room.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const selected = draft.items.find((i) => i.id === selectedId) ?? null;
+  const selectedOpening = draft.openings.find((o) => o.id === selectedId) ?? null;
+  const doorCount = draft.openings.filter((o) => o.kind === "door").length;
 
-  // If the selected item disappears (undo/delete), clear selection.
+  // If the selected thing disappears (undo/delete), clear selection.
   useEffect(() => {
-    if (selectedId && !draft.items.some((i) => i.id === selectedId)) setSelectedId(null);
-  }, [draft.items, selectedId]);
+    if (selectedId && !draft.items.some((i) => i.id === selectedId) && !draft.openings.some((o) => o.id === selectedId)) setSelectedId(null);
+  }, [draft.items, draft.openings, selectedId]);
 
   // ----- editing operations -----
   const updateItem = useCallback(
@@ -99,6 +145,52 @@ function Editor({ project }: { project: Project }) {
       history.replace((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) })),
     [history],
   );
+
+  const updateOpening = useCallback(
+    (id: string, patch: Partial<Opening>) =>
+      history.set((d) => ({ ...d, openings: d.openings.map((o) => (o.id === id ? { ...o, ...patch } : o)) })),
+    [history],
+  );
+  const liveEditOpening = useCallback(
+    (id: string, patch: Partial<Opening>) =>
+      history.replace((d) => ({ ...d, openings: d.openings.map((o) => (o.id === id ? { ...o, ...patch } : o)) })),
+    [history],
+  );
+
+  const addOpening = (kind: Opening["kind"]) => {
+    if (draft.openings.length >= LIMITS.maxOpenings) {
+      toast.push({ tone: "danger", title: "Limit reached", description: `A room can have up to ${LIMITS.maxOpenings} doors and windows.` });
+      return;
+    }
+    const slot = findSlot(kind, draft.openings, room);
+    const o: Opening = { id: crypto.randomUUID(), kind, hinge: "start", ...slot };
+    history.set((d) => ({ ...d, openings: [...d.openings, o] }));
+    setSelectedId(o.id);
+    setCatalogOpen(false);
+  };
+
+  const removeOpening = (id: string) => {
+    history.set((d) => ({ ...d, openings: d.openings.filter((o) => o.id !== id) }));
+    setSelectedId(null);
+    setPropsOpen(false);
+  };
+
+  const moveInside = (id: string) => {
+    const it = draft.items.find((i) => i.id === id);
+    if (!it) return;
+    const rotated = it.rotation === 90 || it.rotation === 270;
+    const w = rotated ? it.length : it.width;
+    const h = rotated ? it.width : it.length;
+    updateItem(id, {
+      x: roundMm(Math.min(Math.max(0, it.x), Math.max(0, draft.roomWidth - w))),
+      y: roundMm(Math.min(Math.max(0, it.y), Math.max(0, draft.roomLength - h))),
+    });
+  };
+
+  const skipSetup = () => {
+    localStorage.setItem(skipKey, "1");
+    setSetupSkipped(true);
+  };
 
   const addItem = (furnitureId: string, at?: { x: number; y: number }) => {
     const f = furnitureById.get(furnitureId);
@@ -210,6 +302,22 @@ function Editor({ project }: { project: Project }) {
         setSelectedId(null);
         return;
       }
+      if (selectedOpening) {
+        const o = selectedOpening;
+        if (!mod && k === "r" && o.kind === "door") {
+          e.preventDefault();
+          updateOpening(o.id, { hinge: o.hinge === "start" ? "end" : "start" });
+        } else if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          removeOpening(o.id);
+        } else if (e.key.startsWith("Arrow")) {
+          e.preventDefault();
+          const step = (e.shiftKey ? 0.1 : 0.01) * (e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1);
+          const len = wallLength(o.wall, room);
+          updateOpening(o.id, { offset: roundMm(Math.min(Math.max(0, o.offset + step), len - o.width)) });
+        }
+        return;
+      }
       if (!selected) return;
       if (mod && k === "d") {
         e.preventDefault();
@@ -250,6 +358,17 @@ function Editor({ project }: { project: Project }) {
       onRotate={() => rotateItem(selected.id)}
       onDuplicate={() => duplicateItem(selected.id)}
       onDelete={() => removeItem(selected.id)}
+      onMoveInside={() => moveInside(selected.id)}
+    />
+  ) : selectedOpening ? (
+    <OpeningProperties
+      key={selectedOpening.id}
+      opening={selectedOpening}
+      label={doorLabels.get(selectedOpening.id) ?? ""}
+      room={room}
+      blockedBy={analysis.clearancePairs.filter(([d]) => d === selectedOpening.id).map(([, i]) => labels.get(i) ?? "Item")}
+      onChange={(p) => updateOpening(selectedOpening.id, p)}
+      onDelete={() => removeOpening(selectedOpening.id)}
     />
   ) : null;
 
@@ -261,7 +380,12 @@ function Editor({ project }: { project: Project }) {
       analysis={analysis}
       itemCount={draft.items.length}
       issues={issues}
-      onChange={(p) => history.set((d) => ({ ...d, ...p }))}
+      doorCount={doorCount}
+      onAddDoor={() => addOpening("door")}
+      onChange={(p) => history.set((d) => {
+        const next = { ...d, ...p };
+        return { ...next, openings: fitOpenings(next.openings, { width: next.roomWidth, length: next.roomLength }) };
+      })}
       onSelectIssue={(id) => {
         setSelectedId(id);
         if (!desktop) setPropsOpen(true);
@@ -306,7 +430,7 @@ function Editor({ project }: { project: Project }) {
       <div className="flex min-h-0 flex-1">
         {desktop && (
           <aside className="w-[272px] shrink-0 border-r border-line bg-white" aria-label="Furniture catalog">
-            <CatalogPanel onAdd={(id) => addItem(id)} />
+            <CatalogPanel onAdd={(id) => addItem(id)} onAddOpening={addOpening} />
           </aside>
         )}
 
@@ -315,8 +439,10 @@ function Editor({ project }: { project: Project }) {
             roomWidth={draft.roomWidth}
             roomLength={draft.roomLength}
             items={draft.items}
+            openings={draft.openings}
             furnitureById={furnitureById}
             labels={labels}
+            doorLabels={doorLabels}
             analysis={analysis}
             selectedId={selectedId}
             onSelect={setSelectedId}
@@ -325,11 +451,36 @@ function Editor({ project }: { project: Project }) {
             setView={setView}
             onBeginEdit={history.checkpoint}
             onLiveEdit={liveEdit}
+            onLiveEditOpening={liveEditOpening}
             onDropFurniture={(id, x, y) => addItem(id, { x, y })}
             compact={!desktop}
           />
 
-          {draft.items.length === 0 && (
+          {draft.openings.length === 0 && !setupSkipped ? (
+            <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-4">
+              <div className="anim-pop w-full max-w-sm rounded-2xl border border-bluegray/70 bg-white/95 p-5 text-center shadow-float backdrop-blur" role="region" aria-label="Set up doors and windows">
+                <div className="mx-auto flex w-fit items-center gap-1 text-steel">
+                  <OpeningGlyph kind="door" size={34} />
+                  <OpeningGlyph kind="window" size={34} />
+                </div>
+                <h2 className="mt-2 text-[15.5px] font-semibold text-navy">Start with doors and windows</h2>
+                <p className="mt-1 text-[13px] text-muted">
+                  They decide where furniture can go. Add them first, then drag each one to its spot on the wall.
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button variant="primary" onClick={() => addOpening("door")}>
+                    <DoorOpen className="size-4" aria-hidden /> Add door
+                  </Button>
+                  <Button onClick={() => addOpening("window")}>
+                    <Plus className="size-4" aria-hidden /> Add window
+                  </Button>
+                </div>
+                <button type="button" onClick={skipSetup} className="mt-3 text-[12.5px] font-medium text-muted underline-offset-2 hover:text-navy hover:underline">
+                  Skip for now
+                </button>
+              </div>
+            </div>
+          ) : draft.items.length === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-6">
               <div className="rounded-xl border border-dashed border-bluegray bg-white/90 px-5 py-4 text-center shadow-panel backdrop-blur">
                 <p className="text-sm font-semibold text-navy">Your room is empty</p>
@@ -339,15 +490,15 @@ function Editor({ project }: { project: Project }) {
           )}
 
           {/* Mobile: selected item chip */}
-          {!desktop && selected && !propsOpen && (
+          {!desktop && (selected || selectedOpening) && !propsOpen && (
             <div className="absolute inset-x-0 top-12 flex justify-center px-3">
               <button
                 type="button"
                 onClick={() => setPropsOpen(true)}
                 className="anim-pop flex items-center gap-2 rounded-full border border-line bg-white py-1.5 pr-3 pl-3.5 text-[13px] font-medium text-navy shadow-float"
               >
-                {selectedIssues.length > 0 && <TriangleAlert className="size-3.5 text-danger" aria-hidden />}
-                {labels.get(selected.id)}
+                {selectedIssues.some((i) => i.severity === "problem") && <TriangleAlert className="size-3.5 text-danger" aria-hidden />}
+                {selected ? labels.get(selected.id) : doorLabels.get(selectedOpening!.id)}
                 <span className="text-steel">· Edit</span>
               </button>
             </div>
@@ -390,13 +541,24 @@ function Editor({ project }: { project: Project }) {
                 <Redo2 className="size-[18px]" />
               </IconButton>
               <Divider />
-              <IconButton label="Rotate 90° (R)" disabled={!selected} onClick={() => selected && rotateItem(selected.id)}>
-                <RotateCw className="size-[18px]" />
-              </IconButton>
+              {selectedOpening?.kind === "door" ? (
+                <IconButton label="Flip door (R)" onClick={() => updateOpening(selectedOpening.id, { hinge: selectedOpening.hinge === "start" ? "end" : "start" })}>
+                  <FlipHorizontal2 className="size-[18px]" />
+                </IconButton>
+              ) : (
+                <IconButton label="Rotate 90° (R)" disabled={!selected} onClick={() => selected && rotateItem(selected.id)}>
+                  <RotateCw className="size-[18px]" />
+                </IconButton>
+              )}
               <IconButton label="Duplicate (Ctrl+D)" disabled={!selected} onClick={() => selected && duplicateItem(selected.id)}>
                 <Copy className="size-[18px]" />
               </IconButton>
-              <IconButton label="Remove (Delete)" disabled={!selected} onClick={() => selected && removeItem(selected.id)} className="hover:text-danger">
+              <IconButton
+                label="Remove (Delete)"
+                disabled={!selected && !selectedOpening}
+                onClick={() => (selected ? removeItem(selected.id) : selectedOpening && removeOpening(selectedOpening.id))}
+                className="hover:text-danger"
+              >
                 <Trash2 className="size-[18px]" />
               </IconButton>
               {desktop && (
@@ -423,7 +585,7 @@ function Editor({ project }: { project: Project }) {
               {!desktop && (
                 <>
                   <Divider />
-                  <IconButton label={selected ? "Item properties" : "Room properties"} onClick={() => setPropsOpen(true)}>
+                  <IconButton label={selected || selectedOpening ? "Properties" : "Room properties"} onClick={() => setPropsOpen(true)}>
                     <SlidersHorizontal className="size-[18px]" />
                   </IconButton>
                 </>
@@ -433,7 +595,7 @@ function Editor({ project }: { project: Project }) {
         </main>
 
         {desktop && (
-          <aside className="scrollbar-thin w-[300px] shrink-0 overflow-y-auto border-l border-line bg-white" aria-label={selected ? "Item properties" : "Room properties"}>
+          <aside className="scrollbar-thin w-[300px] shrink-0 overflow-y-auto border-l border-line bg-white" aria-label={selected || selectedOpening ? "Properties" : "Room properties"}>
             {itemPanel ?? roomPanel}
           </aside>
         )}
@@ -443,10 +605,10 @@ function Editor({ project }: { project: Project }) {
         <>
           <Sheet open={catalogOpen} onClose={() => setCatalogOpen(false)} title="Add furniture">
             <div className="h-[60dvh]">
-              <CatalogPanel onAdd={(id) => addItem(id)} />
+              <CatalogPanel onAdd={(id) => addItem(id)} onAddOpening={addOpening} />
             </div>
           </Sheet>
-          <Sheet open={propsOpen} onClose={() => setPropsOpen(false)} title={selected ? "Item" : "Room"} modal={false} maxHeight="46dvh">
+          <Sheet open={propsOpen} onClose={() => setPropsOpen(false)} title={selected ? "Item" : selectedOpening ? (selectedOpening.kind === "door" ? "Door" : "Window") : "Room"} modal={false} maxHeight="46dvh">
             {itemPanel ?? roomPanel}
           </Sheet>
         </>
@@ -497,7 +659,8 @@ function SaveStatus({ saving, dirty }: { saving: boolean; dirty: boolean }) {
   );
 }
 
-function IssuesChip({ issues, onSelect }: { issues: ReturnType<typeof describeIssues>; onSelect: (id: string) => void }) {
+function IssuesChip({ issues, onSelect }: { issues: Issue[]; onSelect: (id: string) => void }) {
+  const problems = issues.filter((i) => i.severity === "problem");
   if (issues.length === 0)
     return (
       <span className="hidden sm:block">
@@ -506,20 +669,28 @@ function IssuesChip({ issues, onSelect }: { issues: ReturnType<typeof describeIs
         </Badge>
       </span>
     );
+  const onlyHeadsUp = problems.length === 0;
   return (
     <Menu
       className="w-80"
       trigger={(t) => (
-        <button {...t} type="button" className={cx("inline-flex h-8 items-center gap-1.5 rounded-full bg-danger-soft px-2.5 text-[12.5px] font-semibold text-danger transition hover:ring-2 hover:ring-danger/20")}>
-          <TriangleAlert className="size-3.5" aria-hidden />
-          {issues.length}
-          <span className="hidden sm:inline">issue{issues.length === 1 ? "" : "s"}</span>
+        <button
+          {...t}
+          type="button"
+          className={cx(
+            "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold transition hover:ring-2",
+            onlyHeadsUp ? "bg-amber-soft text-amber hover:ring-amber/20" : "bg-danger-soft text-danger hover:ring-danger/20",
+          )}
+        >
+          {onlyHeadsUp ? <Info className="size-3.5" aria-hidden /> : <TriangleAlert className="size-3.5" aria-hidden />}
+          {onlyHeadsUp ? issues.length : problems.length}
+          <span className="hidden sm:inline">{onlyHeadsUp ? `heads-up${issues.length === 1 ? "" : "s"}` : `to fix`}</span>
         </button>
       )}
     >
       {(close) => (
         <>
-          <p className="label-caps px-2.5 pt-1.5 pb-2">Placement issues</p>
+          <p className="label-caps px-2.5 pt-1.5 pb-2">Layout check</p>
           {issues.map((i) => (
             <button
               key={i.key}
@@ -529,9 +700,13 @@ function IssuesChip({ issues, onSelect }: { issues: ReturnType<typeof describeIs
                 close();
                 onSelect(i.itemIds[0]!);
               }}
-              className="flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-ink hover:bg-danger-soft"
+              className={cx("flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-ink", i.severity === "problem" ? "hover:bg-danger-soft" : "hover:bg-amber-soft")}
             >
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden />
+              {i.severity === "problem" ? (
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden />
+              ) : (
+                <Info className="mt-0.5 size-3.5 shrink-0 text-amber" aria-hidden />
+              )}
               {i.text}
             </button>
           ))}

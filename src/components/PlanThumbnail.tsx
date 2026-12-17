@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import type { Furniture, PlacedItem } from "../types";
-import { analyzeLayout, footprint } from "../lib/geometry";
+import type { Furniture, Opening, PlacedItem } from "../types";
+import { analyzeLayout, doorClearance, footprint } from "../lib/geometry";
 import { FurnitureSymbol, symbolFor } from "./FurnitureSymbol";
 
 /** Static, read-only plan drawing in meter units (cards, analysis preview). */
@@ -8,6 +8,7 @@ export function PlanThumbnail({
   roomWidth,
   roomLength,
   items,
+  openings = [],
   furnitureById,
   className,
   showIssues = true,
@@ -15,11 +16,13 @@ export function PlanThumbnail({
   roomWidth: number;
   roomLength: number;
   items: PlacedItem[];
+  openings?: Opening[];
   furnitureById: Map<string, Furniture>;
   className?: string;
   showIssues?: boolean;
 }) {
-  const analysis = useMemo(() => analyzeLayout({ width: roomWidth, length: roomLength }, items), [roomWidth, roomLength, items]);
+  const analysis = useMemo(() => analyzeLayout({ width: roomWidth, length: roomLength }, items, openings), [roomWidth, roomLength, items, openings]);
+  const room = { width: roomWidth, length: roomLength };
   const pad = Math.max(roomWidth, roomLength) * 0.06;
   const wall = Math.max(roomWidth, roomLength) * 0.018;
   return (
@@ -36,7 +39,29 @@ export function PlanThumbnail({
       {Array.from({ length: Math.floor(roomLength) }, (_, i) => (
         <line key={`h${i}`} x1={0} y1={i + 1} x2={roomWidth} y2={i + 1} stroke="#DCE7EE" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
       ))}
+      {openings.map((o) => {
+        const z = doorClearance(o, room);
+        if (!z) return null;
+        const blocked = showIssues && analysis.blockedDoorIds.has(o.id);
+        return <rect key={`z${o.id}`} x={z.x} y={z.y} width={z.w} height={z.h} fill={blocked ? "#FBF3E4" : "#EEF4F8"} />;
+      })}
       <rect x={-wall / 2} y={-wall / 2} width={roomWidth + wall} height={roomLength + wall} fill="none" stroke="#20384E" strokeWidth={wall} />
+      {openings.map((o) => {
+        const h = o.wall === "top" || o.wall === "bottom";
+        const c = o.wall === "top" ? -wall / 2 : o.wall === "bottom" ? roomLength + wall / 2 : o.wall === "left" ? -wall / 2 : roomWidth + wall / 2;
+        const x = h ? o.offset : c - wall / 2;
+        const y = h ? c - wall / 2 : o.offset;
+        const w = h ? o.width : wall;
+        const hh = h ? wall : o.width;
+        return (
+          <g key={o.id}>
+            <rect x={x} y={y} width={w} height={hh} fill={o.kind === "window" ? "#DCE7EE" : "#fff"} />
+            {o.kind === "window" && (h
+              ? <line x1={x} x2={x + w} y1={c} y2={c} stroke="#315A7A" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
+              : <line y1={y} y2={y + hh} x1={c} x2={c} stroke="#315A7A" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />)}
+          </g>
+        );
+      })}
       {items.map((it) => {
         const r = footprint(it);
         const f = furnitureById.get(it.furnitureId);

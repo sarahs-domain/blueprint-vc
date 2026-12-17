@@ -19,15 +19,16 @@ export default function CatalogAdminPage() {
       <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="label-caps text-steel">Administration</p>
-            <h1 className="mt-1.5 text-[28px] leading-tight font-semibold tracking-[-0.02em] text-navy sm:text-[32px]">Furniture catalog</h1>
-            <p className="mt-1 text-sm text-muted">
+            <p className="label-caps !text-bluegray">Administration</p>
+            <h1 className="mt-1.5 text-[28px] leading-tight font-semibold tracking-[-0.02em] text-white sm:text-[32px]">Furniture catalog</h1>
+            <p className="mt-1 text-sm text-bluegray">
               {furniture.filter((f) => f.status === "active").length} active items in {categories.filter((c) => c.active).length} categories. Retired items stay in existing layouts.
             </p>
           </div>
           <Segmented<Tab>
             className="w-full sm:w-72"
             label="Catalog section"
+            dark
             value={tab}
             onChange={setTab}
             options={[

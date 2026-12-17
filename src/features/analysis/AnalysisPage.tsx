@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, CircleAlert, CircleCheck, Info, PencilRuler, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleAlert, DoorOpen, Info, PencilRuler, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { useStore } from "../../store/AppStore";
 import { AppShell } from "../../components/AppShell";
 import { PlanThumbnail } from "../../components/PlanThumbnail";
 import { NotFoundPage } from "../../components/NotFoundPage";
-import { Badge, Button, Corners, Spinner, cx } from "../../components/ui";
+import { Button, Corners, Spinner, cx } from "../../components/ui";
 import { analyzeLayout, footprint } from "../../lib/geometry";
-import { fmtArea, fmtDims, fmtPercent, relativeTime } from "../../lib/format";
-import { describeIssues, itemLabels } from "../editor/issues";
+import { fmtArea, fmtCmDims, fmtDims, fmtPercent, relativeTime } from "../../lib/format";
+import { describeIssues, itemLabels, openingLabels, type Issue } from "../editor/issues";
 import { mockRecommendations, type Recommendation } from "./mockRecommendations";
 
 type AiState =
@@ -36,14 +36,19 @@ export default function AnalysisPage() {
   const data = useMemo(() => {
     if (!project) return null;
     const room = { width: project.roomWidth, length: project.roomLength };
-    const analysis = analyzeLayout(room, project.items);
+    const analysis = analyzeLayout(room, project.items, project.openings);
     const labels = itemLabels(project.items, furnitureById);
-    const issues = describeIssues(project.items, analysis, labels, room);
-    return { room, analysis, labels, issues };
+    const doorLabels = openingLabels(project.openings);
+    const issues = describeIssues(project.items, analysis, labels, room, doorLabels);
+    return { room, analysis, labels, doorLabels, issues };
   }, [project, furnitureById]);
 
   if (!project || !data) return <NotFoundPage title="Project not found" message="This project doesn't exist or you don't have access to it." />;
-  const { analysis: a, labels, issues, room } = data;
+  const { analysis: a, labels, doorLabels, issues, room } = data;
+  const problems = issues.filter((i) => i.severity === "problem");
+  const headsUps = issues.filter((i) => i.severity === "heads-up");
+  const hasDoor = project.openings.some((o) => o.kind === "door");
+  const editUrl = `/projects/${project.id}/edit`;
 
   const requestAi = async () => {
     setAi({ status: "loading" });
@@ -53,133 +58,171 @@ export default function AnalysisPage() {
       setAi({ status: "error", message: "The recommendation service didn't respond in time." });
       return;
     }
-    const recs = mockRecommendations(room, project.items, a, issues, labels, furnitureById);
+    const recs = mockRecommendations(room, project.items, a, issues, labels, furnitureById, project.openings, doorLabels);
     setAi(project.items.length === 0 || recs.length === 0 ? { status: "empty" } : { status: "success", recs, at: new Date().toISOString() });
   };
+
+  const { headline, sentence } = summarize(a, project.items.length, problems.length);
 
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Link to={`/projects/${project.id}/edit`} aria-label="Back to editor" className="grid size-9 place-items-center rounded-lg border border-line bg-white text-steel hover:border-bluegray hover:text-navy">
+            <Link to={editUrl} aria-label="Back to editor" className="grid size-9 place-items-center rounded-lg border border-line bg-white text-steel hover:border-bluegray hover:text-navy">
               <ArrowLeft className="size-4" />
             </Link>
             <div>
               <p className="label-caps text-steel">Space analysis</p>
-              <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em] text-navy sm:text-[28px]">{project.name}</h1>
+              <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.02em] text-navy sm:text-[26px]">{project.name}</h1>
             </div>
           </div>
-          <Link to={`/projects/${project.id}/edit`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-steel">
+          <Link to={editUrl} className="inline-flex h-10 items-center gap-2 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-steel">
             <PencilRuler className="size-4" aria-hidden /> Back to editor
           </Link>
         </div>
 
-        <p className="mt-2 text-[13px] text-muted tnum">
-          {fmtDims(project.roomWidth, project.roomLength)} · {project.items.length} items · last saved {relativeTime(project.updatedAt)}
-        </p>
-
-        {!a.isValid && (
-          <div role="status" className="mt-6 flex items-start gap-3 rounded-xl border border-danger/25 bg-danger-soft px-4 py-3">
-            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden />
-            <div>
-              <p className="text-sm font-semibold text-danger">Occupancy metrics are unavailable</p>
-              <p className="text-[13px] text-danger/90">
-                This layout has {a.issueCount} placement issue{a.issueCount === 1 ? "" : "s"}. Fix them in the editor to see occupied and free area. Counting overlapping or out-of-room
-                furniture would give misleading numbers.
+        {/* Summary */}
+        <section className="relative mt-6 overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-panel sm:p-7" aria-labelledby="summary-h">
+          <Corners size={8} className="opacity-60" />
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0 md:max-w-[60%]">
+              <h2 id="summary-h" className="text-[22px] leading-snug font-semibold tracking-[-0.015em] text-navy sm:text-[26px]">
+                {headline}
+              </h2>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-muted">{sentence}</p>
+              <dl className="mt-5 grid grid-cols-3 gap-2 sm:max-w-md">
+                <Metric label="Floor" value={fmtArea(a.totalArea)} />
+                <Metric label="Furniture" value={a.occupiedArea === null ? null : fmtArea(a.occupiedArea)} />
+                <Metric label="Free" value={a.freeArea === null ? null : fmtArea(a.freeArea)} />
+              </dl>
+              <p className="mt-3 text-[12.5px] text-muted tnum">
+                {fmtDims(project.roomWidth, project.roomLength)} · {project.items.length} item{project.items.length === 1 ? "" : "s"} · saved {relativeTime(project.updatedAt)}
               </p>
             </div>
+            <Donut percent={a.occupancyPercent} />
           </div>
-        )}
 
-        {/* Stat tiles */}
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <StatTile label="Total area" value={fmtArea(a.totalArea)} sub={`${project.roomWidth.toFixed(2)} m × ${project.roomLength.toFixed(2)} m`} />
-          <StatTile label="Occupied" value={a.occupiedArea === null ? null : fmtArea(a.occupiedArea)} sub="Sum of furniture footprints" />
-          <StatTile label="Free space" value={a.freeArea === null ? null : fmtArea(a.freeArea)} sub="Open floor area" accent />
-        </div>
+          {(problems.length > 0 || headsUps.length > 0 || !hasDoor) && (
+            <ul className="mt-6 flex flex-col gap-2 border-t border-line pt-5">
+              {problems.map((i) => (
+                <Note key={i.key} issue={i} to={`${editUrl}?select=${encodeURIComponent(i.itemIds[0]!)}`} />
+              ))}
+              {headsUps.map((i) => (
+                <Note key={i.key} issue={i} to={`${editUrl}?select=${encodeURIComponent(i.itemIds[0]!)}`} />
+              ))}
+              {!hasDoor && (
+                <li className="flex items-center gap-3 rounded-lg bg-paper px-3.5 py-2.5 text-[13.5px] text-ink ring-1 ring-line">
+                  <DoorOpen className="size-4 shrink-0 text-steel" aria-hidden />
+                  <span className="min-w-0 flex-1">No door marked yet, so door space can't be checked.</span>
+                  <Link to={editUrl} className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-steel hover:text-navy hover:underline">
+                    Add one <ChevronRight className="size-3.5" aria-hidden />
+                  </Link>
+                </li>
+              )}
+            </ul>
+          )}
+        </section>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          {/* Occupancy */}
-          <Card className="lg:col-span-4" title="Space occupied">
-            <div className="flex flex-col items-center py-2">
-              <Donut percent={a.occupancyPercent} />
-              <ul className="mt-5 flex w-full flex-col gap-2 text-[13px]">
-                <Legend swatch="bg-steel" label="Furniture" value={a.occupiedArea === null ? "—" : fmtArea(a.occupiedArea)} />
-                <Legend swatch="bg-mist ring-1 ring-bluegray/60" label="Free floor" value={a.freeArea === null ? "—" : fmtArea(a.freeArea)} />
-              </ul>
-            </div>
-          </Card>
-
-          {/* Plan preview */}
-          <Card className="lg:col-span-8" title="Layout" action={issues.length === 0 ? <Badge tone="ok"><CircleCheck className="size-3" aria-hidden /> No issues</Badge> : <Badge tone="danger"><TriangleAlert className="size-3" aria-hidden /> {issues.length} issue{issues.length === 1 ? "" : "s"}</Badge>}>
-            <div className="relative flex h-72 items-center justify-center rounded-lg border border-line bg-paper p-4 sm:h-80">
-              <div className="bp-grid absolute inset-0 rounded-lg opacity-60" aria-hidden />
-              <PlanThumbnail roomWidth={project.roomWidth} roomLength={project.roomLength} items={project.items} furnitureById={furnitureById} className="relative h-full w-full" />
-            </div>
-          </Card>
-
-          {/* Issues + breakdown */}
-          <Card className="lg:col-span-5" title="Placement issues">
-            {issues.length === 0 ? (
-              <p className="flex items-center gap-2 rounded-lg bg-ok-soft px-3 py-2.5 text-[13px] text-ok">
-                <CircleCheck className="size-4" aria-hidden /> No overlaps and nothing outside the room.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1.5">
-                {issues.map((i) => (
-                  <li key={i.key} className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-ink">
-                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden />
-                    <span>
-                      <span className="font-semibold text-danger">{i.kind === "overlap" ? "Overlap" : "Out of bounds"}:</span> {i.text}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <h3 className="label-caps mt-6 mb-2">Furniture footprints</h3>
-            <div className="overflow-hidden rounded-lg border border-line">
-              <table className="w-full text-[13px]">
-                <thead className="bg-paper text-left text-[12px] text-muted">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Item</th>
-                    <th className="px-3 py-2 font-medium">Size</th>
-                    <th className="px-3 py-2 text-right font-medium">Area</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line tnum">
-                  {project.items.map((it) => {
-                    const r = footprint(it);
-                    const bad = a.overlapIds.has(it.id) || a.outOfBoundsIds.has(it.id);
-                    return (
-                      <tr key={it.id}>
-                        <td className="px-3 py-1.5 text-ink">
-                          {labels.get(it.id)}
-                          {bad && <TriangleAlert className="ml-1.5 inline size-3 text-danger" aria-label="has an issue" />}
-                        </td>
-                        <td className="px-3 py-1.5 text-muted">{fmtDims(r.w, r.h)}</td>
-                        <td className="px-3 py-1.5 text-right text-ink">{fmtArea(r.w * r.h)}</td>
-                      </tr>
-                    );
-                  })}
-                  {project.items.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="px-3 py-4 text-center text-muted">No furniture placed yet.</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          {/* AI recommendations */}
-          <Card className="lg:col-span-7" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-steel" aria-hidden /> Layout recommendations</span>}>
+        <div className="mt-5 grid gap-5 lg:grid-cols-12">
+          <Card className="lg:col-span-7" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-steel" aria-hidden /> Recommendations</span>}>
             <AiPanel state={ai} onRequest={requestAi} cooldown={cooldown} />
+          </Card>
+
+          <Card className="lg:col-span-5" title="Your layout">
+            <div className="relative flex h-72 items-center justify-center rounded-lg border border-line bg-paper p-4">
+              <div className="bp-grid absolute inset-0 rounded-lg opacity-60" aria-hidden />
+              <PlanThumbnail
+                roomWidth={project.roomWidth}
+                roomLength={project.roomLength}
+                items={project.items}
+                openings={project.openings}
+                furnitureById={furnitureById}
+                className="relative h-full w-full"
+              />
+            </div>
+
+            <details className="group mt-4">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-steel hover:text-navy">
+                <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden /> Details: furniture sizes
+              </summary>
+              <div className="mt-3 overflow-hidden rounded-lg border border-line">
+                <table className="w-full text-[13px]">
+                  <thead className="bg-paper text-left text-[12px] text-muted">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Item</th>
+                      <th className="px-3 py-2 font-medium">Size</th>
+                      <th className="px-3 py-2 text-right font-medium">Floor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line tnum">
+                    {project.items.map((it) => {
+                      const r = footprint(it);
+                      const rotated = it.rotation === 90 || it.rotation === 270;
+                      return (
+                        <tr key={it.id}>
+                          <td className="px-3 py-1.5 text-ink">{labels.get(it.id)}</td>
+                          <td className="px-3 py-1.5 text-muted">
+                            {fmtCmDims(it.width, it.length)}
+                            {rotated && <span className="ml-1.5 rounded bg-mist px-1 py-px text-[11px] text-steel">rotated</span>}
+                          </td>
+                          <td className="px-3 py-1.5 text-right text-ink">{fmtArea(r.w * r.h)}</td>
+                        </tr>
+                      );
+                    })}
+                    {project.items.length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="px-3 py-4 text-center text-muted">No furniture placed yet.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-[12px] text-muted">Sizes are width × depth as in the catalog. Floor is the area each piece covers.</p>
+            </details>
           </Card>
         </div>
       </div>
     </AppShell>
+  );
+}
+
+function summarize(a: ReturnType<typeof analyzeLayout>, itemCount: number, problemCount: number) {
+  if (problemCount > 0)
+    return {
+      headline: `Almost there: ${problemCount} thing${problemCount === 1 ? "" : "s"} to fix`,
+      sentence: "Some furniture overlaps or sits outside the room. Fix it in the editor and the free-space numbers will appear here.",
+    };
+  if (itemCount === 0)
+    return { headline: "An empty room, ready to plan", sentence: `You have ${fmtArea(a.totalArea)} of open floor. Add furniture in the editor to see how it fills up.` };
+  const p = a.occupancyPercent ?? 0;
+  const tail = `Furniture covers ${fmtPercent(p)} of the ${fmtArea(a.totalArea)} floor, leaving ${fmtArea(a.freeArea ?? 0)} open.`;
+  if (p > 45) return { headline: "The room is getting full", sentence: tail };
+  if (p < 18) return { headline: "Plenty of open floor", sentence: tail };
+  return { headline: "A comfortable, balanced room", sentence: tail };
+}
+
+function Note({ issue, to }: { issue: Issue; to: string }) {
+  const problem = issue.severity === "problem";
+  return (
+    <li className={cx("flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-[13.5px] text-ink", problem ? "bg-danger-soft/70" : "bg-amber-soft/80")}>
+      {problem ? <TriangleAlert className="size-4 shrink-0 text-danger" aria-hidden /> : <Info className="size-4 shrink-0 text-amber" aria-hidden />}
+      <span className="min-w-0 flex-1">{issue.text}</span>
+      <Link to={to} className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-steel hover:text-navy hover:underline">
+        Show me <ChevronRight className="size-3.5" aria-hidden />
+      </Link>
+    </li>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="rounded-lg bg-paper px-3 py-2.5 ring-1 ring-line">
+      <dt className="text-[11.5px] text-muted">{label}</dt>
+      <dd className={cx("mt-0.5 text-[16px] font-semibold tnum", value === null ? "text-bluegray" : "text-navy")} title={value === null ? "Shown once the placement is fixed" : undefined}>
+        {value ?? "—"}
+      </dd>
+    </div>
   );
 }
 
@@ -195,51 +238,23 @@ function Card({ title, action, children, className }: { title: React.ReactNode; 
   );
 }
 
-function StatTile({ label, value, sub, accent }: { label: string; value: string | null; sub: string; accent?: boolean }) {
-  return (
-    <div className={cx("relative rounded-lg border bg-white px-5 py-4 shadow-panel", accent ? "border-steel/40" : "border-line")}>
-      <Corners size={6} className="opacity-70" />
-      <p className="label-caps">{label}</p>
-      {value === null ? (
-        <p className="mt-2 flex items-center gap-2 text-[28px] leading-none font-semibold text-bluegray" title="Unavailable until placement issues are fixed">
-          —<span className="text-[12px] font-medium text-muted">unavailable</span>
-        </p>
-      ) : (
-        <p className="mt-2 text-[28px] leading-none font-semibold tracking-tight text-navy tnum">{value}</p>
-      )}
-      <p className="mt-2 text-[12.5px] text-muted">{sub}</p>
-    </div>
-  );
-}
-
 function Donut({ percent }: { percent: number | null }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   const p = percent === null ? 0 : Math.min(100, percent);
   return (
-    <div className="relative size-44">
-      <svg viewBox="0 0 140 140" className="size-full -rotate-90" role="img" aria-label={percent === null ? "Occupancy unavailable" : `${fmtPercent(percent)} of the floor is occupied`}>
-        <circle cx="70" cy="70" r={r} fill="none" stroke="#DCE7EE" strokeWidth="16" strokeDasharray={percent === null ? "4 6" : undefined} />
+    <div className="relative mx-auto size-40 shrink-0 md:mx-0">
+      <svg viewBox="0 0 140 140" className="size-full -rotate-90" role="img" aria-label={percent === null ? "Occupancy shown once the placement is fixed" : `${fmtPercent(percent)} of the floor is occupied`}>
+        <circle cx="70" cy="70" r={r} fill="none" stroke="#E8EFF4" strokeWidth="14" />
         {percent !== null && (
-          <circle cx="70" cy="70" r={r} fill="none" stroke="#315A7A" strokeWidth="16" strokeDasharray={`${(p / 100) * c} ${c}`} strokeLinecap="butt" className="transition-[stroke-dasharray] duration-700" />
+          <circle cx="70" cy="70" r={r} fill="none" stroke="#315A7A" strokeWidth="14" strokeDasharray={`${(p / 100) * c} ${c}`} strokeLinecap="round" className="transition-[stroke-dasharray] duration-700" />
         )}
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={cx("text-[30px] font-semibold tracking-tight tnum", percent === null ? "text-bluegray" : "text-navy")}>{percent === null ? "—" : fmtPercent(percent)}</span>
-        <span className="text-[12px] text-muted">occupied</span>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className={cx("text-[28px] font-semibold tracking-tight tnum", percent === null ? "text-bluegray" : "text-navy")}>{percent === null ? "—" : fmtPercent(percent)}</span>
+        <span className="text-[12px] text-muted">{percent === null ? "after fixes" : "of floor used"}</span>
       </div>
     </div>
-  );
-}
-
-function Legend({ swatch, label, value }: { swatch: string; label: string; value: string }) {
-  return (
-    <li className="flex items-center justify-between">
-      <span className="flex items-center gap-2 text-muted">
-        <span className={cx("size-3 rounded-sm", swatch)} aria-hidden /> {label}
-      </span>
-      <span className="font-semibold text-navy tnum">{value}</span>
-    </li>
   );
 }
 
@@ -255,7 +270,7 @@ function AiPanel({ state, onRequest, cooldown }: { state: AiState; onRequest: ()
       {state.status === "idle" && (
         <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-bluegray bg-paper/70 p-5">
           <p className="text-sm text-ink">
-            Get suggestions for using your space better, based on the room size, furniture footprints and the issues above.
+            Get a few practical suggestions for this room: walkways, doors and windows, and how full it feels.
           </p>
           {requestButton("Get recommendations")}
         </div>

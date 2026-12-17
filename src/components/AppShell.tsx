@@ -71,9 +71,17 @@ export function UserMenu() {
   );
 }
 
-export function TopBar({ children, right, className }: { children?: ReactNode; right?: ReactNode; className?: string }) {
+export function TopBar({ children, right, className, tone = "solid" }: { children?: ReactNode; right?: ReactNode; className?: string; tone?: "solid" | "glass" | "dark" }) {
   return (
-    <header className={cx("sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-white/90 px-3 backdrop-blur sm:px-5", className)}>
+    <header
+      className={cx(
+        "sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-3 backdrop-blur sm:px-5",
+        tone === "solid" && "border-line bg-white/90",
+        tone === "glass" && "border-white/60 bg-white/55",
+        tone === "dark" && "border-mist/10 bg-[#182c3e]/85",
+        className,
+      )}
+    >
       {children}
       <div className="ml-auto flex items-center gap-2">
         {right}
@@ -90,11 +98,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     currentUser?.role === "admin"
       ? [{ to: "/admin/catalog", label: "Catalog", icon: ShieldCheck }]
       : [{ to: "/projects", label: "My projects", icon: LayoutGrid }];
+  const admin = currentUser?.role === "admin";
   return (
-    <div className="bp-grid flex min-h-dvh flex-col">
-      <TopBar>
+    <div className={cx("flex min-h-dvh flex-col", admin ? "bp-cyanotype" : "bp-ambient")}>
+      <TopBar tone={admin ? "dark" : "glass"}>
         <Link to={home} aria-label="Blueprint home" className="mr-2 rounded-lg">
-          <Logo />
+          <Logo light={admin} />
         </Link>
         <nav className="flex items-center gap-1" aria-label="Main">
           {nav.map((n) => (
@@ -104,7 +113,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               className={({ isActive }) =>
                 cx(
                   "hidden items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors sm:flex",
-                  isActive ? "bg-mist/70 text-navy" : "text-muted hover:text-navy",
+                  admin
+                    ? isActive
+                      ? "bg-mist/12 text-white"
+                      : "text-bluegray hover:text-white"
+                    : isActive
+                      ? "bg-white/70 text-navy"
+                      : "text-muted hover:text-navy",
                 )
               }
             >

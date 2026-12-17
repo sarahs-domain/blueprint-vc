@@ -4,9 +4,11 @@ import { useStore } from "../../store/AppStore";
 import { SymbolIcon } from "../../components/FurnitureSymbol";
 import { TextInput, cx } from "../../components/ui";
 import { fmtCmDims } from "../../lib/format";
+import { OpeningGlyph } from "./PropertiesPanel";
+import type { Opening } from "../../types";
 
 /** Active catalog only: inactive items or categories never appear here (SPEC FR-05). */
-export function CatalogPanel({ onAdd }: { onAdd: (furnitureId: string) => void }) {
+export function CatalogPanel({ onAdd, onAddOpening }: { onAdd: (furnitureId: string) => void; onAddOpening: (kind: Opening["kind"]) => void }) {
   const { furniture, categories } = useStore();
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<string>("all");
@@ -58,6 +60,28 @@ export function CatalogPanel({ onAdd }: { onAdd: (furnitureId: string) => void }
       </div>
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2">
+        {!q && cat === "all" && (
+          <section className="mb-2">
+            <h3 className="label-caps px-2.5 pt-2 pb-1.5">Doors & windows</h3>
+            <div className="grid grid-cols-2 gap-1.5 px-1">
+              {(["door", "window"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => onAddOpening(k)}
+                  className="group flex items-center gap-2 rounded-lg border border-line bg-paper px-2 py-1.5 text-left text-[13px] font-medium text-ink transition hover:border-bluegray hover:bg-white"
+                  title={`Add a ${k}. It snaps onto a wall.`}
+                >
+                  <span className="text-steel">
+                    <OpeningGlyph kind={k} size={26} />
+                  </span>
+                  {k === "door" ? "Door" : "Window"}
+                  <Plus className="ml-auto size-3.5 text-steel opacity-0 transition group-hover:opacity-100" aria-hidden />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {groups.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted">No furniture matches “{query}”.</p>}
         {groups.map((g) => (
           <section key={g.cat.id} className="mb-2">

@@ -74,11 +74,14 @@ This document defines the required behavior, not a prescribed technology stack. 
 - Show overlap and out-of-bounds warnings as the layout changes. Visually distinguish affected items.
 - Allow users to correct invalid placements without losing work. Proposed behavior: permit saving drafts with geometric warnings, but clearly mark them as invalid layouts; reject malformed data at the server.
 - Provide a save action and a clear indication of save success or failure. Warn before leaving with unsaved changes.
+- *(Added 2026-12-17, approved scope change.)* Allow marking **doors and windows** on the room's walls. Each opening sits on one wall (top, right, bottom or left), has a width and a distance from that wall's starting corner, and can be dragged along a wall or onto another wall. A door also has a hinge side and shows its swing. Prompt the user to add openings when a project has none, without forcing it.
+- Furniture inside a door's swing area receives a **heads-up** warning. It is advisory: it does not make the layout invalid and does not affect the space metrics.
 
 ### FR-04 — Space analysis
 
 - Show total room area, occupied floor area, free floor area and percentage occupied.
 - Report furniture overlaps and items extending beyond room boundaries.
+- Report furniture blocking a door's swing as a separate, advisory heads-up, and note when no door has been marked.
 - Request AI recommendations explicitly through a user action, using the current layout.
 - AI recommendations are advisory text; they must not automatically modify the layout or replace deterministic geometry checks.
 - Allow returning to the editor to revise the layout.
@@ -122,11 +125,13 @@ Use persistent storage with referential integrity. Names below are logical entit
 | Projects | `id`, `user_id`, `name`, `room_length`, `room_width` | Owner required; nonempty name; positive finite dimensions. |
 | Furniture | `id`, `name`, `category`, `default_length`, `default_width`, `status` | Nonempty name/category; positive finite dimensions; active/inactive status. |
 | PlacedItems | `id`, `project_id`, `furniture_id`, `x`, `y`, `length`, `width`, `rotation` | Valid project/catalog references; finite coordinates; positive finite dimensions; rotation in allowed set. |
+| Openings *(added 2026-12-17)* | `id`, `project_id`, `kind`, `wall`, `offset`, `width`, `hinge` | Valid project reference; kind is door/window; wall is top/right/bottom/left; width 0.3–5 m and no longer than the wall; `offset ≥ 0` and `offset + width ≤ wall length`; hinge is start/end. At most 20 per project. |
 
 Relationships:
 
 - Users 1:N Projects.
 - Projects 1:N PlacedItems.
+- Projects 1:N Openings. Deleting or duplicating a project deletes or copies its openings with it.
 - Furniture 1:N PlacedItems.
 - Categories may be normalized into a separate table if needed for category management. Preserve valid category references.
 
@@ -134,6 +139,7 @@ Relationships:
 erDiagram
     USERS ||--o{ PROJECTS : owns
     PROJECTS ||--o{ PLACED_ITEMS : contains
+    PROJECTS ||--o{ OPENINGS : has
     FURNITURE ||--o{ PLACED_ITEMS : references
 ```
 
@@ -151,6 +157,9 @@ The following conventions resolve implementation ambiguities in the original spe
 - For valid layouts, occupied area = sum of furniture footprints; free area = total area − occupied area; occupancy percentage = occupied area / total area × 100.
 - For layouts with overlaps or out-of-bounds items, flag the metrics as unavailable until corrected (rather than presenting double-counted or misleading results). Still show total area and all placement warnings.
 - Canvas zoom or screen resizing must not change stored physical dimensions or positions.
+- **Openings** *(added 2026-12-17)*: `offset` is measured along the wall from its starting corner: from the left end for the top and bottom walls, from the top end for the left and right walls. The hinge `start` is the end of the opening nearer that corner.
+- **Door clearance:** a door's swing area is a square, `width × width`, on the room side of the door, spanning the door opening. Furniture whose footprint intersects that square with positive area is "in the way of the door". Touching its edge is fine. This check is advisory and never changes `isValid` or the metrics. Windows have no clearance area.
+- When the room is resized, openings are kept on their wall: width is capped at the wall length and offset is clamped so the opening still fits.
 
 ## 8. External service: AI recommendations
 
@@ -184,6 +193,7 @@ Implement at least five automated tests derived from these criteria, runnable wi
 | AC-13 | Authorized user requests recommendations | Recommendations display from the external service; deterministic metrics do not change. |
 | AC-14 | External AI service fails | Clear retryable error; editing and geometric analysis still work. |
 | AC-15 | Delete an owned project | Project and its placed items are removed; unrelated projects are unaffected. |
+| AC-16 *(added 2026-12-17)* | In a 4 × 5 m room, place a 0.9 m door on the bottom wall at offset 1.5, then place a 1 × 1 m item at (1.5, 4.0) | The item gets a door heads-up; the layout stays valid and metrics are still shown. Moving the item to (1.5, 3.1), touching the swing edge, clears the heads-up. |
 
 ## 10. Non-functional requirements
 
@@ -198,7 +208,8 @@ Implement at least five automated tests derived from these criteria, runnable wi
 
 - Interface language: English, left-to-right.
 - Style: minimalist, inspired by architectural blueprints, with a coordinate grid, top-down furniture representations and clear toolbars.
-- Font: Inter, with a sans-serif fallback.
+- Font: Inter, with a sans-serif fallback. *(2026-12-17)* Exception: the "blueprint." wordmark in the logo uses Instrument Serif Italic, for the logo only.
+- Theme *(2026-12-17)*: user pages use a soft low-hue gradient background with white cards; the admin area uses a dark navy "cyanotype" theme so it's clearly distinct; the editor canvas stays light.
 - Palette (proposed exact values): navy `#20384E`, steel blue `#315A7A`, blue-gray `#A4BAC9`, light blue `#DCE7EE`, off-white `#F8FAFC`.
 - Inspiration: [Floorplanner](https://floorplanner.com/) for the workspace/catalog; [RoomSketcher](https://www.roomsketcher.com/) for dimensional displays and top-down furniture.
 - Prefer a coherent product-specific design over a generic dashboard template.
@@ -211,6 +222,7 @@ Implement at least five automated tests derived from these criteria, runnable wi
 - Furniture purchasing or e-commerce.
 - Real-time collaborative editing.
 - Arbitrary-angle rotation (only 90-degree increments).
+- Openings other than hinged doors and windows (sliding doors, radiators, outlets), and door swing directions other than into the room.
 
 ## 13. Initial division of work
 

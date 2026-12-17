@@ -40,6 +40,23 @@ export interface PlacedItem {
   rotation: Rotation;
 }
 
+export type Wall = "top" | "right" | "bottom" | "left";
+export const WALLS: Wall[] = ["top", "right", "bottom", "left"];
+
+/**
+ * A door or window set into one wall. `offset` is measured along the wall from
+ * its start (the left end of top/bottom walls, the top end of left/right walls).
+ * Doors open into the room; `hinge` says which end the door is hinged at.
+ */
+export interface Opening {
+  id: string;
+  kind: "door" | "window";
+  wall: Wall;
+  offset: number;
+  width: number;
+  hinge: "start" | "end";
+}
+
 export interface Project {
   id: string;
   ownerId: string;
@@ -47,6 +64,7 @@ export interface Project {
   roomWidth: number;
   roomLength: number;
   items: PlacedItem[];
+  openings: Opening[];
   createdAt: string;
   updatedAt: string;
 }

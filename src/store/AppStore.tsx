@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Category, Furniture, PlacedItem, Project, User } from "../types";
-import { ROTATIONS } from "../types";
+import type { Category, Furniture, Opening, PlacedItem, Project, User } from "../types";
+import { ROTATIONS, WALLS } from "../types";
 import { seedCategories, seedFurniture, seedProjects, seedUsers } from "../data/seed";
 import { LIMITS } from "../lib/validation";
 
@@ -33,11 +33,12 @@ export interface ProjectDraft {
   roomWidth: number;
   roomLength: number;
   items: PlacedItem[];
+  openings: Opening[];
 }
 
 type Result = { ok: true } | { ok: false; error: string };
 
-const KEY = "blueprint-prototype-v1";
+const KEY = "blueprint-prototype-v2";
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
@@ -75,6 +76,14 @@ function validateDraft(d: ProjectDraft, db: DB): string | null {
     if (!finitePos(i.width, LIMITS.itemMin, LIMITS.itemMax) || !finitePos(i.length, LIMITS.itemMin, LIMITS.itemMax))
       return "Item size is invalid.";
     if (!ROTATIONS.includes(i.rotation)) return "Item rotation is invalid.";
+  }
+  if (d.openings.length > LIMITS.maxOpenings) return `A room can have at most ${LIMITS.maxOpenings} doors and windows.`;
+  for (const o of d.openings) {
+    if (o.kind !== "door" && o.kind !== "window") return "Opening type is invalid.";
+    if (!WALLS.includes(o.wall) || (o.hinge !== "start" && o.hinge !== "end")) return "Opening placement is invalid.";
+    if (!finitePos(o.width, LIMITS.openingMin, LIMITS.openingMax)) return "Opening width is invalid.";
+    const len = o.wall === "top" || o.wall === "bottom" ? d.roomWidth : d.roomLength;
+    if (!Number.isFinite(o.offset) || o.offset < -1e-6 || o.offset + o.width > len + 1e-6) return "A door or window doesn't fit on its wall.";
   }
   return null;
 }
@@ -149,6 +158,7 @@ function useStoreValue() {
         roomWidth,
         roomLength,
         items: [],
+        openings: [],
         createdAt: now(),
         updatedAt: now(),
       };
@@ -178,6 +188,7 @@ function useStoreValue() {
         id: uid(),
         name: `${src.name} (copy)`.slice(0, LIMITS.nameMax),
         items: src.items.map((i) => ({ ...i, id: uid() })),
+        openings: src.openings.map((o) => ({ ...o, id: uid() })),
         createdAt: now(),
         updatedAt: now(),
       };

@@ -213,15 +213,17 @@ export function Segmented<T extends string | number>({
   onChange,
   label,
   className,
+  dark,
 }: {
   value: T;
   options: { value: T; label: ReactNode; title?: string }[];
   onChange: (v: T) => void;
   label: string;
   className?: string;
+  dark?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cx("grid gap-1 rounded-lg bg-mist/60 p-1", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={label} className={cx("grid gap-1 rounded-lg p-1", dark ? "bg-mist/12" : "bg-mist/60", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -232,7 +234,7 @@ export function Segmented<T extends string | number>({
           onClick={() => onChange(o.value)}
           className={cx(
             "h-8 rounded-md text-[13px] font-medium transition-colors tnum",
-            o.value === value ? "bg-white text-navy shadow-sm" : "text-muted hover:text-navy",
+            o.value === value ? "bg-white text-navy shadow-sm" : dark ? "text-mist hover:text-white" : "text-muted hover:text-navy",
           )}
         >
           {o.label}

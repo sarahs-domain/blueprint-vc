@@ -6,6 +6,9 @@ export const LIMITS = {
   itemMax: 50,
   nameMax: 150,
   maxItems: 200,
+  openingMin: 0.3,
+  openingMax: 5,
+  maxOpenings: 20,
   passwordMin: 8,
 } as const;
 

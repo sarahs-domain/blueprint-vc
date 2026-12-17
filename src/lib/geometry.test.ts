@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { analyzeLayout, footprint } from "./geometry";
-import type { PlacedItem, Rotation } from "../types";
+import { analyzeLayout, doorClearance, footprint, nearestWall } from "./geometry";
+import type { Opening, PlacedItem, Rotation } from "../types";
 
 const item = (id: string, x: number, y: number, width = 1, length = 1, rotation: Rotation = 0): PlacedItem => ({
   id,
@@ -56,5 +56,37 @@ describe("geometry (SPEC §7)", () => {
     expect(a.occupiedArea).toBeNull();
     expect(a.occupancyPercent).toBeNull();
     expect(a.totalArea).toBe(20);
+  });
+
+  it("door swing: furniture inside the swing is a soft warning, not an invalid layout", () => {
+    const door: Opening = { id: "d", kind: "door", wall: "bottom", offset: 1, width: 0.9, hinge: "start" };
+    expect(doorClearance(door, room)).toMatchObject({ x: 1, y: 4.1, w: 0.9, h: 0.9 });
+    const blocked = analyzeLayout(room, [item("a", 1.5, 4.5, 1, 0.5)], [door]);
+    expect(blocked.blockedDoorIds.has("d")).toBe(true);
+    expect(blocked.blockingItemIds.has("a")).toBe(true);
+    expect(blocked.isValid).toBe(true);
+    expect(blocked.occupancyPercent).not.toBeNull();
+  });
+
+  it("door swing: touching the swing edge is fine; windows have no swing", () => {
+    const door: Opening = { id: "d", kind: "door", wall: "left", offset: 0, width: 0.8, hinge: "start" };
+    const win: Opening = { id: "w", kind: "window", wall: "top", offset: 1, width: 1.2, hinge: "start" };
+    const a = analyzeLayout(room, [item("a", 0.8, 0, 1, 1), item("b", 1, 0, 1, 1)], [door, win]);
+    expect(a.clearancePairs).toHaveLength(0);
+  });
+
+  it("AC-16: furniture in a door swing gets a heads-up; layout stays valid; touching the edge clears it", () => {
+    const door: Opening = { id: "d", kind: "door", wall: "bottom", offset: 1.5, width: 0.9, hinge: "start" };
+    const inSwing = analyzeLayout(room, [item("a", 1.5, 4.0)], [door]);
+    expect(inSwing.clearancePairs).toEqual([["d", "a"]]);
+    expect(inSwing.isValid).toBe(true);
+    expect(inSwing.occupancyPercent).toBeCloseTo(5);
+    const touching = analyzeLayout(room, [item("a", 1.5, 3.1)], [door]);
+    expect(touching.clearancePairs).toEqual([]);
+  });
+
+  it("nearestWall snaps a point to the closest wall", () => {
+    expect(nearestWall(3.9, 2, room)).toEqual({ wall: "right", t: 2 });
+    expect(nearestWall(1.2, 0.1, room)).toEqual({ wall: "top", t: 1.2 });
   });
 });

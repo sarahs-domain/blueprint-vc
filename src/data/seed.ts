@@ -1,4 +1,4 @@
-import type { Category, Furniture, PlacedItem, Project, Rotation, User } from "../types";
+import type { Category, Furniture, Opening, PlacedItem, Project, Rotation, User } from "../types";
 
 /** Synthetic demo data for the frontend prototype. No real personal information. */
 
@@ -57,10 +57,22 @@ const p = (furnitureId: string, x: number, y: number, rotation: Rotation = 0): P
   return { id: `pi-${++n}`, furnitureId, x, y, width: cat.defaultWidth, length: cat.defaultLength, rotation };
 };
 
+let o = 0;
+const door = (wall: Opening["wall"], offset: number, width = 0.9, hinge: Opening["hinge"] = "start"): Opening => ({
+  id: `op-${++o}`,
+  kind: "door",
+  wall,
+  offset,
+  width,
+  hinge,
+});
+const win = (wall: Opening["wall"], offset: number, width: number): Opening => ({ id: `op-${++o}`, kind: "window", wall, offset, width, hinge: "start" });
+
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
 
 export function seedProjects(): Project[] {
   n = 0;
+  o = 0;
   return [
     {
       id: "p-bedroom",
@@ -78,6 +90,7 @@ export function seedProjects(): Project[] {
         p("f-dresser", 0, 3.7, 180),
         p("f-plant", 0.03, 0.05),
       ],
+      openings: [door("bottom", 2.3, 0.8, "end"), win("top", 1.1, 1.4)],
     },
     {
       id: "p-office",
@@ -96,6 +109,7 @@ export function seedProjects(): Project[] {
         p("f-lamp", 1.0, 2.9),
         p("f-plant", 2.5, 2.9),
       ],
+      openings: [door("left", 1.2, 0.8), win("top", 2.25, 0.7)],
     },
     {
       id: "p-living",
@@ -116,6 +130,7 @@ export function seedProjects(): Project[] {
         p("f-plant", 4.5, 0.05),
         p("f-lamp", 0.05, 5.5),
       ],
+      openings: [door("left", 1.7, 0.9, "end"), win("top", 0.4, 1.2), win("right", 3.6, 1.6)],
     },
     {
       id: "p-omar",
@@ -126,6 +141,7 @@ export function seedProjects(): Project[] {
       createdAt: daysAgo(3),
       updatedAt: daysAgo(2),
       items: [p("f-sbed", 0, 0), p("f-sdesk", 3.5, 0, 90)],
+      openings: [],
     },
   ];
 }

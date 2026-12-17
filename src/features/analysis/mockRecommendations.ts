@@ -1,4 +1,4 @@
-import type { Furniture, PlacedItem } from "../../types";
+import type { Furniture, Opening, PlacedItem } from "../../types";
 import type { Issue } from "../editor/issues";
 import { facingGap, footprint, rectsOverlap, type LayoutAnalysis, type Rect, type RoomSize } from "../../lib/geometry";
 
@@ -30,13 +30,16 @@ export function mockRecommendations(
   issues: Issue[],
   labels: Map<string, string>,
   furnitureById: Map<string, Furniture>,
+  openings: Opening[] = [],
+  doorLabels: Map<string, string> = new Map(),
 ): Recommendation[] {
   const recs: Recommendation[] = [];
+  const problems = issues.filter((i) => i.severity === "problem");
 
   if (!analysis.isValid) {
     recs.push({
-      title: "Fix placement issues first",
-      body: `${issues.slice(0, 2).map((i) => i.text).join("; ")}${issues.length > 2 ? `; and ${issues.length - 2} more` : ""}. Occupancy figures will be reliable once these are resolved.`,
+      title: "Fix the placement first",
+      body: `${problems.slice(0, 2).map((i) => i.text).join("; ")}${problems.length > 2 ? `; and ${problems.length - 2} more` : ""}. The space figures will be reliable once these are sorted.`,
     });
   } else if (analysis.occupancyPercent !== null) {
     const p = analysis.occupancyPercent;
@@ -93,10 +96,45 @@ export function mockRecommendations(
     });
   }
 
-  recs.push({
-    title: "Check doors and windows",
-    body: "The plan doesn't include doors, windows or radiators, so I can't tell whether anything blocks them. Verify swing space (about 80–90 cm) before finalising.",
+  // Doors: furniture in the swing
+  for (const [doorId, itemId] of analysis.clearancePairs.slice(0, 1)) {
+    const door = (doorLabels.get(doorId) ?? "door").toLowerCase();
+    recs.push({
+      title: `Keep the ${door} swing clear`,
+      body: `${labels.get(itemId)} sits where the ${door} opens, so it won't open fully. Slide it out of the shaded area or flip the door's hinge side.`,
+    });
+  }
+
+  // Tall storage in front of a window
+  const windows = openings.filter((o) => o.kind === "window");
+  const blocksWindow = items.find((i) => {
+    const name = furnitureById.get(i.furnitureId)?.name ?? "";
+    if (!/wardrobe|shelf|bookcase|cabinet/i.test(name)) return false;
+    const r = footprint(i);
+    return windows.some((w) => {
+      const near = { top: r.y, bottom: room.length - (r.y + r.h), left: r.x, right: room.width - (r.x + r.w) }[w.wall];
+      const [a0, a1] = w.wall === "top" || w.wall === "bottom" ? [r.x, r.x + r.w] : [r.y, r.y + r.h];
+      return near < 0.3 && a0 < w.offset + w.width && a1 > w.offset;
+    });
   });
+  if (blocksWindow) {
+    recs.push({
+      title: `${labels.get(blocksWindow.id)} covers a window`,
+      body: "Tall pieces in front of a window block daylight. A lower piece fits there better, or move this one to a solid wall.",
+    });
+  }
+
+  if (openings.length === 0) {
+    recs.push({
+      title: "Mark your doors and windows",
+      body: "The plan has no doors or windows yet, so I can't check whether anything blocks them. Add them in the editor; it takes a few seconds.",
+    });
+  } else if (!openings.some((o) => o.kind === "door")) {
+    recs.push({
+      title: "Mark the door",
+      body: "Windows are marked but no door. Add it so the swing space (about 80–90 cm) can be kept clear.",
+    });
+  }
 
   return recs.slice(0, 5);
 }

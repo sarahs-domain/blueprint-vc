@@ -1,8 +1,11 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource/instrument-serif/400-italic.css";
 
 @theme {
   --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  /* Wordmark only (approved exception to Inter, see DECISIONS.md) */
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
 
   /* SPEC §11 palette */
   --color-navy: #20384e;
@@ -55,6 +58,31 @@
       linear-gradient(to right, rgb(164 186 201 / 0.12) 1px, transparent 1px),
       linear-gradient(to bottom, rgb(164 186 201 / 0.12) 1px, transparent 1px);
     background-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px;
+  }
+  /* User area: soft, low-hue gradient with a faint white grid */
+  .bp-ambient {
+    background-color: #dfe6ee;
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.3) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.3) 1px, transparent 1px),
+      radial-gradient(1200px 700px at 12% -10%, #eef3f7 0%, transparent 60%),
+      radial-gradient(900px 700px at 100% 100%, #c9cfe0 0%, transparent 65%),
+      linear-gradient(160deg, #e7edf3 0%, #d6dfe8 45%, #ccd3e2 100%);
+    background-size: 48px 48px, 48px 48px, auto, auto, auto;
+    background-attachment: fixed;
+  }
+  /* Admin area: the "master blueprint" — light lines on navy */
+  .bp-cyanotype {
+    background-color: #1b3044;
+    background-image:
+      linear-gradient(to right, rgb(220 231 238 / 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(220 231 238 / 0.07) 1px, transparent 1px),
+      linear-gradient(to right, rgb(220 231 238 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(220 231 238 / 0.035) 1px, transparent 1px),
+      radial-gradient(900px 600px at 85% -10%, #315a7a 0%, transparent 60%),
+      linear-gradient(170deg, #20384e 0%, #182c3e 100%);
+    background-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px, auto, auto;
+    background-attachment: fixed;
   }
   .tnum {
     font-variant-numeric: tabular-nums;
