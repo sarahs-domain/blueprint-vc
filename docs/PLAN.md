@@ -1,6 +1,6 @@
 # Blueprint — Implementation Plan
 
-Status: **approved; implementation starts with the "Seeing a vision" prototype phase once the team gives the go-ahead.** `SPEC.md` remains the source of truth; this plan only describes how we build it.
+Status: **approved; implementation starts with the Frontend Prototype phase once the team gives the go-ahead.** `SPEC.md` remains the source of truth; this plan only describes how we build it.
 
 ## 1. Approved stack
 
@@ -64,11 +64,11 @@ ai_requests(id, user_id, project_id, created_at)
 
 ## 5. Phases and completion criteria
 
-The **"Seeing a vision" phase comes first** (team decision): we design and approve the UI as a prototype with fake data before any backend logic. Later phases wire the approved screens to real data.
+The **Frontend Prototype phase (P) comes first** (team decision): we design and approve the UI as a prototype with fake data before any backend logic. Later phases wire the approved screens to real data.
 
 | Phase | Scope | Done when |
 |---|---|---|
-| V. Seeing a vision | Clickable frontend prototype of all five screens with fake in-memory sample data (no database, auth or backend): blueprint styling, responsive/mobile layouts, and an editor with working drag, rotate and resize. Built from the wireframes, the SPEC palette and any reference pictures the team supplies | Team reviews the prototype on desktop and a 375px viewport and approves the look and feel; changes are recorded in DECISIONS.md |
+| P. Frontend prototype | Clickable frontend prototype of all five screens with fake in-memory sample data (no database, auth or backend): blueprint styling, responsive/mobile layouts, and an editor with working drag, rotate and resize. Built from the wireframes, the SPEC palette and the reference images in `docs/references/` (editor workspace layout; auth screen with a layered blueprint-sketch background and corner-handle boxes, in our own light palette and Inter font) | Team reviews the prototype on desktop and a 375px viewport and approves the look and feel; changes are recorded in DECISIONS.md |
 | 0. Foundation | Vite + TS, lint, CI, tokens, `.env.example`, DECISIONS.md skeleton, local Supabase | `npm test` and `npm run build` pass in CI; empty app deploys to a public URL |
 | 1. Schema and auth | Migrations, RLS, profiles trigger, register (with name), login, logout, guards, admin seed script | AC-10, AC-11 pass; sign-up creates users only; protected routes redirect |
 | 2. Catalog and projects | Catalog seed; project CRUD with delete confirmation; duplicate RPC; catalog admin with categories | AC-02 (server), 09, 11, 12, 15 pass; both role flows work |
@@ -93,7 +93,7 @@ The **"Seeing a vision" phase comes first** (team decision): we design and appro
 11. Catalog dimensions entered in cm, stored in meters.
 12. Editor extras beyond SPEC.md (approved): undo/redo (Ctrl+Z / Ctrl+Shift+Z, buttons; history cleared on reopen), arrow-key nudge, Delete key, Ctrl+D duplicate item, snap-to-grid toggle (off by default, 5 cm), item name labels with size when selected, zoom and fit-to-room.
 13. Excluded: multi-select, cross-project copy/paste, auto-save, image export.
-14. Build order: the "Seeing a vision" frontend prototype phase comes before Phase 0.
+14. Build order: the Frontend Prototype phase (P) comes before Phase 0.
 15. Work branch: `claude/elegant-franklin-egp3k9`.
 
 ## 7. Risks
