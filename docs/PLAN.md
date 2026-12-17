@@ -42,6 +42,9 @@ placed_items(id PK, project_id FK→projects ON DELETE CASCADE,
              furniture_id FK→furniture RESTRICT,
              x, y finite, length >0, width >0,
              rotation CHECK in (0,90,180,270))
+openings(id PK, project_id FK→projects ON DELETE CASCADE,
+         kind CHECK in ('door','window'), wall CHECK in ('top','right','bottom','left'),
+         offset >=0, width 0.3–5, hinge CHECK in ('start','end'))   -- added 2026-12-17
 ai_requests(id, user_id, project_id, created_at)
 ```
 
@@ -76,7 +79,7 @@ The **Frontend Prototype phase (P) comes first** (team decision): we design and 
 | 4. Room editor | SVG canvas, grid, dimensions, drag/touch, property panel, warnings (icon + pattern, not color alone), save + unsaved guard, undo/redo, extras, responsive drawers | AC-01, 06, 08 pass; works on desktop and 375px viewport |
 | 5. Space Analysis | Metrics, donut, issues, "unavailable" state, return to editor | AC-07 shown in UI; metrics withheld for invalid layouts |
 | 6. AI recommendations | Edge Function, rate limit, bounds, loading/empty/error/retry, mocked tests | AC-13, 14 pass; no key in client or Git history |
-| 7. Hardening and release | Accessibility, e2e, security review, README, ERD, AI-DISCLOSURE, DECISIONS, deploy, tag `v1.0` | All 15 ACs pass; docs complete; deployed app verified with demo accounts |
+| 7. Hardening and release | Accessibility, e2e, security review, README, ERD, AI-DISCLOSURE, DECISIONS, deploy, tag `v1.0` | All 16 ACs pass; docs complete; deployed app verified with demo accounts |
 
 ## 6. Approved decisions
 
@@ -95,6 +98,8 @@ The **Frontend Prototype phase (P) comes first** (team decision): we design and 
 13. Excluded: multi-select, cross-project copy/paste, auto-save, image export.
 14. Build order: the Frontend Prototype phase (P) comes before Phase 0.
 15. Work branch: `claude/elegant-franklin-egp3k9`.
+16. *(2026-12-17)* Doors and windows added to scope (SPEC FR-03, §6, §7, AC-16). Door swing is an advisory heads-up, never invalidates metrics. Up to 20 openings per project. Openings are saved, duplicated and deleted together with the project.
+17. *(2026-12-17)* Mouse wheel zooms the canvas around the cursor; panning is by dragging empty space.
 
 ## 7. Risks
 

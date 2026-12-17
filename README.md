@@ -1,7 +1,7 @@
 # blueprint-vc
 final project for vibe coding class [tbd]
 
-Blueprint is an interactive 2D interior space planner. See `SPEC.md` for requirements and `docs/PLAN.md` for the implementation plan.
+Blueprint is an interactive 2D interior space planner. See `SPEC.md` for requirements, `docs/PLAN.md` for the implementation plan and `DECISIONS.md` for the decisions log.
 
 ## Current status: Frontend Prototype (Phase P)
 
@@ -31,4 +31,4 @@ The account menu (top-right avatar) has **Prototype controls** to simulate save 
 npm test
 ```
 
-Runs the geometry unit tests (AC-01, AC-03 to AC-07).
+Runs the geometry unit tests (AC-01, AC-03 to AC-07, AC-16 door clearance).

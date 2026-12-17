@@ -1,0 +1,88 @@
+# Decisions log
+
+Each entry records a significant decision: what we chose, why, and the commit where it landed. Newest entries are at the bottom. Entries marked **AI proposal** record suggestions from the AI coding assistant that we rejected or revised.
+
+Commit links point to `sarahs-domain/blueprint-vc`.
+
+---
+
+### D-01 · 2026-12-17 · Stack: React + TypeScript + Vite on Supabase, hosted on Vercel
+
+**Decision:** A single-page app (React, TypeScript, Vite, Tailwind CSS) with Supabase for Postgres, authentication and row-level security, and Vercel for hosting.
+**Why:** It's one language end to end, needs no custom server to maintain, and enforces ownership in the database (row-level security), not only in the UI. It's also well documented, which matters for a two-person course team.
+**Commit:** [f5624b6](https://github.com/sarahs-domain/blueprint-vc/commit/f5624b6)
+
+### D-02 · 2026-12-17 · Build a clickable frontend prototype first (Phase P)
+
+**Decision:** Before any backend work, build all five screens against fake in-memory data and agree on the look and feel.
+**Why:** Layout and interaction problems are cheaper to find in a prototype than after the database is wired in. The prototype keeps the real server rules in mind (ownership checks, role checks, validation) so the screens won't need redesigning later.
+**Commits:** [24a2ee1](https://github.com/sarahs-domain/blueprint-vc/commit/24a2ee1), [4b3e72d](https://github.com/sarahs-domain/blueprint-vc/commit/4b3e72d), [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-03 · 2026-12-17 · Drafts with placement problems can be saved
+
+**Decision:** Saving is allowed while furniture overlaps or sits outside the room. The project is saved as a draft and marked invalid until fixed. Only malformed data (wrong types, non-finite numbers, out-of-range sizes) is rejected.
+**Why:** SPEC FR-03 says users must be able to fix placements "without losing work". Blocking the save would lose work on a failed save or when the user leaves.
+**Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-04 · 2026-12-17 · Security: public sign-up always creates a regular user
+
+**Decision:** Registration never accepts a role from the client. Every new account is a `user`. Administrators are created only by a server-side seed script. The prototype store mirrors this, and Phase 1 will enforce it with a database trigger.
+**Why:** If sign-up accepted a role field, anyone could make themselves an admin by editing the request (privilege escalation).
+**Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-05 · 2026-12-17 · Security: "Project not found" for both missing and other users' projects
+
+**Decision:** Opening a project id that doesn't exist and opening someone else's project give the exact same response: "This project doesn't exist or you don't have access to it."
+**Why:** Different messages would let an attacker confirm which project ids exist (an enumeration leak). This supports AC-10.
+**Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-06 · 2026-12-17 · Security: post-login redirect stays inside the user's own area
+
+**Decision:** After sign-in, the "return to where you were" redirect is followed only if it points inside the signed-in role's own area (`/projects` for users, `/admin` for admins). Otherwise the user goes to their home page. Sign-out also navigates away before clearing the session.
+**Why:** Testing found that after an admin signed out, the next user to sign in was sent to `/admin/catalog`. They were blocked, but it was confusing and leaked the previous person's location. Limiting redirects to the user's own area also prevents open-redirect tricks.
+**Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-07 · 2026-12-17 · **AI proposal (revised):** the mouse wheel should zoom, not pan
+
+**Proposal:** The assistant first mapped the mouse wheel to panning the canvas, with Ctrl+wheel to zoom, as in some design tools.
+**Decision:** The wheel zooms around the cursor. Panning is by dragging empty space, and the zoom buttons stay.
+**Why:** In user testing, scrolling to zoom was what we expected, and it matches common floor-plan tools. Zooming around the cursor keeps the spot you're looking at in place.
+**Commit:** [8d718b1](https://github.com/sarahs-domain/blueprint-vc/commit/8d718b1)
+
+### D-08 · 2026-12-17 · **AI proposal (revised):** a calmer, plain-language analysis page
+
+**Proposal:** The first analysis page led with a red "metrics unavailable" banner, a table of overlaps and out-of-bounds items, and a footprints table.
+**Decision:** The page now opens with a one-line summary ("A comfortable, balanced room", "Almost there: 2 things to fix"). Each problem is one calm note with a **Show me** link that opens the editor with that item selected. Recommendations are the main content, and the sizes table is folded into "Details", shown in catalog orientation with a "rotated" tag. Placement problems are handled mainly in the editor, which no longer shows the warning styling while an item is still being dragged. Wording is plain ("Desk pokes 11 cm through the right wall") and there's a one-click **Move inside** fix.
+**Why:** The page felt technical and alarming for a planning tool. Problems are fixed in the editor, so the analysis page should summarise and point there.
+**Commit:** [8d718b1](https://github.com/sarahs-domain/blueprint-vc/commit/8d718b1)
+
+### D-09 · 2026-12-17 · **AI proposal (rejected):** flagging a 5 cm nightstand gap as a "tight walkway"
+
+**Proposal:** The prototype's recommendation rules flagged any gap under 60 cm between facing furniture as a tight walkway, including the 5 cm gap between a bed and its nightstand.
+**Decision:** Gaps under 20 cm are treated as intentional placement, not walkways. A gap is also ignored if another piece of furniture fills it.
+**Why:** A nightstand right next to a bed is correct, and a tip telling you to move it would make users distrust every other tip. This also guides the real AI prompt in Phase 6.
+**Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-10 · 2026-12-17 · Scope change: doors and windows
+
+**Decision:** Users can mark doors and windows on walls (SPEC FR-03, §6 Openings, §7, AC-16). A door's swing is a keep-clear area. Furniture inside it gets an amber **heads-up**, which does not make the layout invalid or hide the metrics. Windows are marks on the wall. New projects show a "Start with doors and windows" card on the canvas (with "Skip for now"), and the Room panel and analysis page remind you if no door is marked. There's no extra step in the new-project dialog.
+**Why:** Without doors, the planner can't tell you the one thing most people get wrong: blocking the door. Making the swing a heads-up keeps the SPEC's validity rules (overlap and bounds) unchanged. The setup card makes openings hard to miss without forcing anyone through a wizard.
+**Commit:** [8d718b1](https://github.com/sarahs-domain/blueprint-vc/commit/8d718b1)
+
+### D-11 · 2026-12-17 · Visual identity: gradient user pages, cyanotype admin, serif wordmark
+
+**Decision:** User pages use a soft low-hue gradient with a faint grid and white cards. The admin area uses a dark navy "cyanotype" theme, like a master blueprint, so it's always obvious you're in admin mode. The editor canvas stays light for legibility. The logo wordmark is "blueprint." in Instrument Serif Italic with a coloured dot, plus a light version for the dark admin header. This is the only exception to Inter (SPEC §11 updated).
+**Why:** The first prototype felt too white and flat. A distinct admin theme reduces the risk of making catalog changes by mistake.
+**Commit:** [8d718b1](https://github.com/sarahs-domain/blueprint-vc/commit/8d718b1)
+
+### D-12 · 2026-12-17 · Furniture symbols are inferred from the item name
+
+**Decision:** The top-down symbol (bed, sofa, desk, plant…) is chosen from keywords in the catalog item's name, with a plain rectangle as the fallback. No extra database field is needed.
+**Why:** It keeps the schema exactly as SPEC §6 defines it. Admins don't have to choose an icon, and an unknown name still draws correctly.
+**Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-13 · 2026-12-17 · Prototype demo accounts are fake and local only
+
+**Decision:** The prototype's demo logins (`dana@demo.test`, `admin@demo.test`, …) exist only in the browser's mock store, use reserved `.test` domains, and protect no real data. Real demo accounts for the deployed app will be shared through the course submission channel, not the repository (SPEC §14).
+**Why:** The README needs a way to review the prototype, but real credentials must never be in Git.
+**Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
