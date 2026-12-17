@@ -1,0 +1,267 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Category, Furniture, PlacedItem, Project, User } from "../types";
+import { ROTATIONS } from "../types";
+import { seedCategories, seedFurniture, seedProjects, seedUsers } from "../data/seed";
+import { LIMITS } from "../lib/validation";
+
+/**
+ * In-memory mock backend for the frontend prototype (Phase P).
+ * It mimics the server rules from SPEC.md (ownership, roles, validation) so the
+ * UI behaves realistically; it will be replaced by Supabase in later phases.
+ */
+
+interface Settings {
+  failSave: boolean;
+  failAi: boolean;
+}
+
+interface DB {
+  users: User[];
+  categories: Category[];
+  furniture: Furniture[];
+  projects: Project[];
+}
+
+interface State {
+  db: DB;
+  sessionUserId: string | null;
+  settings: Settings;
+}
+
+export interface ProjectDraft {
+  name: string;
+  roomWidth: number;
+  roomLength: number;
+  items: PlacedItem[];
+}
+
+type Result = { ok: true } | { ok: false; error: string };
+
+const KEY = "blueprint-prototype-v1";
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const uid = () => crypto.randomUUID();
+const now = () => new Date().toISOString();
+
+function freshState(sessionUserId: string | null = null): State {
+  return {
+    db: { users: seedUsers, categories: seedCategories, furniture: seedFurniture, projects: seedProjects() },
+    sessionUserId,
+    settings: { failSave: false, failAi: false },
+  };
+}
+
+function loadState(): State {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw) as State;
+  } catch {
+    /* ignore corrupt storage */
+  }
+  return freshState();
+}
+
+const finitePos = (n: unknown, min: number, max: number) =>
+  typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
+
+/** Server-side style validation: rejects malformed data, not geometric warnings. */
+function validateDraft(d: ProjectDraft, db: DB): string | null {
+  if (!d.name.trim() || d.name.trim().length > LIMITS.nameMax) return "Project name is invalid.";
+  if (!finitePos(d.roomWidth, LIMITS.roomMin, LIMITS.roomMax)) return "Room width is invalid.";
+  if (!finitePos(d.roomLength, LIMITS.roomMin, LIMITS.roomMax)) return "Room length is invalid.";
+  if (d.items.length > LIMITS.maxItems) return `A project can hold at most ${LIMITS.maxItems} items.`;
+  for (const i of d.items) {
+    if (!db.furniture.some((f) => f.id === i.furnitureId)) return "Unknown catalog item.";
+    if (!Number.isFinite(i.x) || !Number.isFinite(i.y)) return "Item position is invalid.";
+    if (!finitePos(i.width, LIMITS.itemMin, LIMITS.itemMax) || !finitePos(i.length, LIMITS.itemMin, LIMITS.itemMax))
+      return "Item size is invalid.";
+    if (!ROTATIONS.includes(i.rotation)) return "Item rotation is invalid.";
+  }
+  return null;
+}
+
+function useStoreValue() {
+  const [state, setState] = useState<State>(loadState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  }, [state]);
+
+  const currentUser = state.db.users.find((u) => u.id === state.sessionUserId) ?? null;
+
+  const updateDb = useCallback((fn: (db: DB) => DB) => setState((s) => ({ ...s, db: fn(s.db) })), []);
+
+  const requireUser = () => {
+    const u = stateRef.current.db.users.find((x) => x.id === stateRef.current.sessionUserId);
+    if (!u) throw new Error("You are signed out. Please sign in again.");
+    return u;
+  };
+  const requireAdmin = () => {
+    const u = requireUser();
+    if (u.role !== "admin") throw new Error("Only administrators can change the catalog.");
+    return u;
+  };
+  const requireOwnProject = (id: string) => {
+    const u = requireUser();
+    const p = stateRef.current.db.projects.find((x) => x.id === id);
+    // Same response for "missing" and "not yours", so nothing leaks (AC-10).
+    if (!p || p.ownerId !== u.id) throw new Error("Project not found.");
+    return p;
+  };
+
+  const actions = {
+    async signIn(email: string, _password: string): Promise<Result> {
+      await delay(450);
+      const u = stateRef.current.db.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+      if (!u) return { ok: false, error: "Email or password is incorrect." };
+      setState((s) => ({ ...s, sessionUserId: u.id }));
+      return { ok: true };
+    },
+    async register(name: string, email: string, _password: string): Promise<Result> {
+      await delay(550);
+      const e = email.trim().toLowerCase();
+      if (stateRef.current.db.users.some((x) => x.email.toLowerCase() === e))
+        return { ok: false, error: "An account with this email already exists." };
+      // Public registration always creates a regular user (SPEC §2).
+      const user: User = { id: uid(), name: name.trim(), email: e, role: "user" };
+      setState((s) => ({ ...s, db: { ...s.db, users: [...s.db.users, user] }, sessionUserId: user.id }));
+      return { ok: true };
+    },
+    signOut() {
+      setState((s) => ({ ...s, sessionUserId: null }));
+    },
+
+    getProject(id: string): Project | null {
+      try {
+        return requireOwnProject(id);
+      } catch {
+        return null;
+      }
+    },
+    async createProject(name: string, roomWidth: number, roomLength: number): Promise<string> {
+      await delay(300);
+      const u = requireUser();
+      const project: Project = {
+        id: uid(),
+        ownerId: u.id,
+        name: name.trim(),
+        roomWidth,
+        roomLength,
+        items: [],
+        createdAt: now(),
+        updatedAt: now(),
+      };
+      const err = validateDraft(project, stateRef.current.db);
+      if (err) throw new Error(err);
+      updateDb((db) => ({ ...db, projects: [project, ...db.projects] }));
+      return project.id;
+    },
+    async saveProject(id: string, draft: ProjectDraft): Promise<void> {
+      await delay(600);
+      if (stateRef.current.settings.failSave) throw new Error("Couldn't reach the server. Your changes are still here — try again.");
+      requireOwnProject(id);
+      const err = validateDraft(draft, stateRef.current.db);
+      if (err) throw new Error(err);
+      updateDb((db) => ({
+        ...db,
+        projects: db.projects.map((p) =>
+          p.id === id ? { ...p, ...structuredClone(draft), name: draft.name.trim(), updatedAt: now() } : p,
+        ),
+      }));
+    },
+    async duplicateProject(id: string): Promise<string> {
+      await delay(350);
+      const src = requireOwnProject(id);
+      const copy: Project = {
+        ...structuredClone(src),
+        id: uid(),
+        name: `${src.name} (copy)`.slice(0, LIMITS.nameMax),
+        items: src.items.map((i) => ({ ...i, id: uid() })),
+        createdAt: now(),
+        updatedAt: now(),
+      };
+      updateDb((db) => ({ ...db, projects: [copy, ...db.projects] }));
+      return copy.id;
+    },
+    async deleteProject(id: string): Promise<void> {
+      await delay(300);
+      requireOwnProject(id);
+      updateDb((db) => ({ ...db, projects: db.projects.filter((p) => p.id !== id) }));
+    },
+
+    async saveFurniture(item: Omit<Furniture, "id"> & { id?: string }): Promise<void> {
+      await delay(350);
+      requireAdmin();
+      if (item.id) {
+        updateDb((db) => ({ ...db, furniture: db.furniture.map((f) => (f.id === item.id ? { ...f, ...item, id: f.id } : f)) }));
+      } else {
+        updateDb((db) => ({ ...db, furniture: [...db.furniture, { ...item, id: uid() }] }));
+      }
+    },
+    async setFurnitureStatus(id: string, status: Furniture["status"]): Promise<void> {
+      await delay(250);
+      requireAdmin();
+      updateDb((db) => ({ ...db, furniture: db.furniture.map((f) => (f.id === id ? { ...f, status } : f)) }));
+    },
+    async saveCategory(name: string, id?: string): Promise<void> {
+      await delay(250);
+      requireAdmin();
+      const exists = stateRef.current.db.categories.some(
+        (c) => c.name.toLowerCase() === name.trim().toLowerCase() && c.id !== id,
+      );
+      if (exists) throw new Error("A category with this name already exists.");
+      if (id) updateDb((db) => ({ ...db, categories: db.categories.map((c) => (c.id === id ? { ...c, name: name.trim() } : c)) }));
+      else updateDb((db) => ({ ...db, categories: [...db.categories, { id: uid(), name: name.trim(), active: true }] }));
+    },
+    async setCategoryActive(id: string, active: boolean): Promise<void> {
+      await delay(250);
+      requireAdmin();
+      updateDb((db) => ({ ...db, categories: db.categories.map((c) => (c.id === id ? { ...c, active } : c)) }));
+    },
+
+    setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+      setState((s) => ({ ...s, settings: { ...s.settings, [key]: value } }));
+    },
+    resetDemo() {
+      setState((s) => freshState(s.sessionUserId && seedUsers.some((u) => u.id === s.sessionUserId) ? s.sessionUserId : null));
+    },
+  };
+
+  const myProjects = useMemo(
+    () =>
+      state.db.projects
+        .filter((p) => p.ownerId === state.sessionUserId)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [state.db.projects, state.sessionUserId],
+  );
+
+  const furnitureById = useMemo(() => new Map(state.db.furniture.map((f) => [f.id, f])), [state.db.furniture]);
+  const categoryById = useMemo(() => new Map(state.db.categories.map((c) => [c.id, c])), [state.db.categories]);
+
+  return {
+    currentUser,
+    settings: state.settings,
+    categories: state.db.categories,
+    furniture: state.db.furniture,
+    allProjects: state.db.projects,
+    myProjects,
+    furnitureById,
+    categoryById,
+    ...actions,
+  };
+}
+
+type Store = ReturnType<typeof useStoreValue>;
+const Ctx = createContext<Store | null>(null);
+
+export function AppStoreProvider({ children }: { children: ReactNode }) {
+  const value = useStoreValue();
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useStore must be used inside AppStoreProvider");
+  return v;
+}
