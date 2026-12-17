@@ -86,3 +86,9 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Decision:** The prototype's demo logins (`dana@demo.test`, `admin@demo.test`, …) exist only in the browser's mock store, use reserved `.test` domains, and protect no real data. Real demo accounts for the deployed app will be shared through the course submission channel, not the repository (SPEC §14).
 **Why:** The README needs a way to review the prototype, but real credentials must never be in Git.
 **Commit:** [e0fdb9b](https://github.com/sarahs-domain/blueprint-vc/commit/e0fdb9b)
+
+### D-14 · 2026-12-17 · Frontend prototype approved
+
+**Decision:** The team reviewed the prototype on desktop and phone, including doors and windows, the reworked analysis page, the new themes and the logo, and approved the look and feel. Phase P is complete; the next step is Phase 0 (foundation).
+**Why:** This was Phase P's completion criterion in `docs/PLAN.md`.
+**Commit:** [1e5f12c](https://github.com/sarahs-domain/blueprint-vc/commit/1e5f12c)
