@@ -35,14 +35,14 @@ export function UserMenu() {
             <p className="label-caps flex items-center gap-1.5">
               <FlaskConical className="size-3" aria-hidden /> Prototype controls
             </p>
-            <label className="mt-2.5 flex items-center justify-between gap-3 text-[13px] text-ink">
+            <div className="mt-2.5 flex items-center justify-between gap-3 text-[13px] text-ink">
               Simulate save failures
               <Switch label="Simulate save failures" checked={settings.failSave} onChange={(v) => setSetting("failSave", v)} />
-            </label>
-            <label className="mt-2 flex items-center justify-between gap-3 text-[13px] text-ink">
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-3 text-[13px] text-ink">
               Simulate AI failures
               <Switch label="Simulate AI failures" checked={settings.failAi} onChange={(v) => setSetting("failAi", v)} />
-            </label>
+            </div>
           </div>
           <MenuItem
             icon={<RotateCcw className="size-4" />}

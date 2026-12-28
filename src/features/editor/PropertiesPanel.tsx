@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CircleCheck, Copy, DoorOpen, FlipHorizontal2, Info, Keyboard, Move, RotateCw, Ruler, Trash2, TriangleAlert, Undo } from "lucide-react";
 import type { Furniture, Opening, PlacedItem, Rotation, Wall } from "../../types";
 import { ROTATIONS, WALLS } from "../../types";
@@ -157,7 +157,12 @@ export function RoomProperties({
   const headsUps = issues.filter((i) => i.severity === "heads-up");
   const [nameText, setNameText] = useState(name);
   const [nameErr, setNameErr] = useState<string | null>(null);
-  useEffect(() => setNameText(name), [name]);
+  // Follow outside changes (undo/redo) by adjusting state during render, not in an effect.
+  const [syncedName, setSyncedName] = useState(name);
+  if (syncedName !== name) {
+    setSyncedName(name);
+    setNameText(name);
+  }
   const commitName = () => {
     const err = validateName(nameText, "Project name");
     setNameErr(err);

@@ -124,15 +124,15 @@ function Editor({ project }: { project: Project }) {
   );
   const labels = useMemo(() => itemLabels(draft.items, furnitureById), [draft.items, furnitureById]);
   const doorLabels = useMemo(() => openingLabels(draft.openings), [draft.openings]);
-  const issues = useMemo(() => describeIssues(draft.items, analysis, labels, room, doorLabels), [draft.items, analysis, labels, doorLabels, room.width, room.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const issues = useMemo(
+    () => describeIssues(draft.items, analysis, labels, { width: draft.roomWidth, length: draft.roomLength }, doorLabels),
+    [draft.items, analysis, labels, doorLabels, draft.roomWidth, draft.roomLength],
+  );
   const selected = draft.items.find((i) => i.id === selectedId) ?? null;
   const selectedOpening = draft.openings.find((o) => o.id === selectedId) ?? null;
+  // A selection whose item was removed (delete/undo) simply counts as no selection.
+  const activeId = selected || selectedOpening ? selectedId : null;
   const doorCount = draft.openings.filter((o) => o.kind === "door").length;
-
-  // If the selected thing disappears (undo/delete), clear selection.
-  useEffect(() => {
-    if (selectedId && !draft.items.some((i) => i.id === selectedId) && !draft.openings.some((o) => o.id === selectedId)) setSelectedId(null);
-  }, [draft.items, draft.openings, selectedId]);
 
   // ----- editing operations -----
   const updateItem = useCallback(
@@ -235,7 +235,7 @@ function Editor({ project }: { project: Project }) {
   };
 
   // ----- save / navigation -----
-  const save = useCallback(async (): Promise<boolean> => {
+  const save = useCallback(async function saveNow(): Promise<boolean> {
     setSaving(true);
     try {
       await saveProject(project.id, draft);
@@ -250,7 +250,7 @@ function Editor({ project }: { project: Project }) {
       );
       return true;
     } catch (e) {
-      toast.push({ tone: "danger", title: "Save failed", description: (e as Error).message, action: { label: "Try again", onClick: () => void save() } });
+      toast.push({ tone: "danger", title: "Save failed", description: (e as Error).message, action: { label: "Try again", onClick: () => void saveNow() } });
       return false;
     } finally {
       setSaving(false);
@@ -444,7 +444,7 @@ function Editor({ project }: { project: Project }) {
             labels={labels}
             doorLabels={doorLabels}
             analysis={analysis}
-            selectedId={selectedId}
+            selectedId={activeId}
             onSelect={setSelectedId}
             snap={snap}
             view={view}
@@ -458,7 +458,7 @@ function Editor({ project }: { project: Project }) {
 
           {draft.openings.length === 0 && !setupSkipped ? (
             <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-4">
-              <div className="anim-pop w-full max-w-sm rounded-2xl border border-bluegray/70 bg-white/95 p-5 text-center shadow-float backdrop-blur" role="region" aria-label="Set up doors and windows">
+              <section className="anim-pop w-full max-w-sm rounded-2xl border border-bluegray/70 bg-white/95 p-5 text-center shadow-float backdrop-blur" aria-label="Set up doors and windows">
                 <div className="mx-auto flex w-fit items-center gap-1 text-steel">
                   <OpeningGlyph kind="door" size={34} />
                   <OpeningGlyph kind="window" size={34} />
@@ -478,7 +478,7 @@ function Editor({ project }: { project: Project }) {
                 <button type="button" onClick={skipSetup} className="mt-3 text-[12.5px] font-medium text-muted underline-offset-2 hover:text-navy hover:underline">
                   Skip for now
                 </button>
-              </div>
+              </section>
             </div>
           ) : draft.items.length === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-6">

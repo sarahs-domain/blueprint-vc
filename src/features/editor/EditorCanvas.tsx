@@ -111,8 +111,11 @@ export function EditorCanvas({
   const X = (m: number) => tx + m * ppm;
   const Y = (m: number) => ty + m * ppm;
 
+  // Latest layout for the native wheel listener, refreshed after each render.
   const latest = useRef({ basePpm, baseX, baseY });
-  latest.current = { basePpm, baseX, baseY };
+  useLayoutEffect(() => {
+    latest.current = { basePpm, baseX, baseY };
+  });
 
   // Mouse wheel / trackpad pinch zooms around the cursor. Pan by dragging empty space.
   useEffect(() => {
@@ -272,6 +275,9 @@ export function EditorCanvas({
 
   return (
     <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
+      {/* The canvas takes pointer input (pan, drag, drop). Every item, door and window inside is a focusable
+          button with keyboard equivalents (arrows, R, Delete), and the side panel offers number fields. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <svg
         ref={svgRef}
         width={size.w}

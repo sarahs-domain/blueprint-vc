@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Category, Furniture, Opening, PlacedItem, Project, User } from "../types";
 import { ROTATIONS, WALLS } from "../types";
 import { seedCategories, seedFurniture, seedProjects, seedUsers } from "../data/seed";
@@ -90,8 +90,11 @@ function validateDraft(d: ProjectDraft, db: DB): string | null {
 
 function useStoreValue() {
   const [state, setState] = useState<State>(loadState);
+  // Latest state for async actions (they resolve after a delay). Render code reads `state` directly.
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(state));
@@ -142,11 +145,9 @@ function useStoreValue() {
     },
 
     getProject(id: string): Project | null {
-      try {
-        return requireOwnProject(id);
-      } catch {
-        return null;
-      }
+      // Called during render, so it reads `state`, not the ref. Same result for "missing" and "not yours" (AC-10).
+      const p = state.db.projects.find((x) => x.id === id);
+      return p && p.ownerId === state.sessionUserId ? p : null;
     },
     async createProject(name: string, roomWidth: number, roomLength: number): Promise<string> {
       await delay(300);

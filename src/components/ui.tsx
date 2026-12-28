@@ -327,7 +327,9 @@ export function Dialog({
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className="anim-fade absolute inset-0 bg-navy/30 backdrop-blur-[2px]" onClick={onClose} />
+      {/* Backdrop click is a mouse shortcut; keyboard users close with Escape (handled above). */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      <div className="anim-fade absolute inset-0 bg-navy/30 backdrop-blur-[2px]" aria-hidden onClick={onClose} />
       <div
         ref={ref}
         role="dialog"
@@ -507,7 +509,9 @@ export function Sheet({
   if (!open) return null;
   return (
     <div className={cx("fixed inset-0 z-40 flex flex-col justify-end lg:hidden", !modal && "pointer-events-none")}>
-      {modal && <div className="anim-fade absolute inset-0 bg-navy/25" onClick={onClose} />}
+      {/* Backdrop click is a mouse shortcut; keyboard users use the sheet.s close button. */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      {modal && <div className="anim-fade absolute inset-0 bg-navy/25" aria-hidden onClick={onClose} />}
       <section
         aria-label={title}
         style={{ maxHeight }}

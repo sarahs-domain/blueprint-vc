@@ -305,7 +305,7 @@ function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => voi
               <TextInput id="np-l" inputMode="decimal" value={length} placeholder="5.00" suffix="m" invalid={!!errors.length} onChange={(e) => setLength(e.target.value)} />
             </Field>
           </div>
-          <button type="submit" hidden />
+          <button type="submit" hidden aria-label="Submit" />
         </div>
         <div className="hidden flex-col items-center justify-center rounded-lg border border-line bg-paper p-3 sm:flex" aria-hidden>
           {preview ? (

@@ -53,7 +53,7 @@ export const seedFurniture: Furniture[] = [
 
 let n = 0;
 const p = (furnitureId: string, x: number, y: number, rotation: Rotation = 0): PlacedItem => {
-  const cat = seedFurniture.find((x) => x.id === furnitureId)!;
+  const cat = seedFurniture.find((item) => item.id === furnitureId)!;
   return { id: `pi-${++n}`, furnitureId, x, y, width: cat.defaultWidth, length: cat.defaultLength, rotation };
 };
 

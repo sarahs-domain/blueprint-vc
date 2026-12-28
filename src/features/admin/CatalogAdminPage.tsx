@@ -116,6 +116,8 @@ function ItemsTab() {
           <tbody className="divide-y divide-line">
             {rows.map((f) => (
               <tr key={f.id} className={cx("transition-colors hover:bg-paper", f.status === "inactive" && "text-muted")}>
+                {/* The cell's text is the item name below; the rule can't see text inside nested spans. */}
+                {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label */}
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-3">
                     <span className={cx("grid size-9 shrink-0 place-items-center rounded-md border border-line bg-paper", f.status === "inactive" ? "text-bluegray" : "text-steel")}>
@@ -306,7 +308,7 @@ function ItemDialog({ item, onClose }: { item: Furniture | "new" | null; onClose
           </Field>
         </div>
         <p className="-mt-1 text-[12px] text-muted">Default size for new placements, {minCm}–{maxCm} cm. Stored in meters.</p>
-        <button type="submit" hidden />
+        <button type="submit" hidden aria-label="Submit" />
       </form>
     </Dialog>
   );
@@ -389,6 +391,8 @@ function CategoriesTab() {
                     <TextInput
                       aria-label={`Rename ${c.name}`}
                       value={editName}
+                      // Focus moves here because the admin just clicked "Rename"; it's the expected next step.
+                      // oxlint-disable-next-line jsx-a11y/no-autofocus
                       autoFocus
                       maxLength={LIMITS.nameMax}
                       invalid={!!editErr}
