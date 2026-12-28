@@ -98,16 +98,16 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Proposal:** The plan said "lint" and the assistant reached for ESLint with `typescript-eslint`, the usual setup.
 **Decision:** We use oxlint, with its TypeScript, React, React hooks, accessibility (`jsx-a11y`) and Vitest rules. CI fails on any warning.
 **Why:** `typescript-eslint` supports TypeScript only up to 6.0, and this project is on TypeScript 7. oxlint doesn't depend on the TypeScript compiler, is fast, and covers the same rules we need. Its first run found real bugs that we fixed: a ref written during render, an effect that caused an extra render, and a render-time read of stale store state in `getProject`. We turned off `prefer-tag-over-role`, because the plan's items are SVG shapes, where `<button>` can't be used. A few mouse-only conveniences, like clicking the dark backdrop to close a dialog, have inline exceptions with a comment explaining the keyboard alternative.
-**Commit:** see the Phase 0 commit below
+**Commit:** [3b289b7](https://github.com/sarahs-domain/blueprint-vc/commit/3b289b7)
 
 ### D-16 · 2026-12-28 · Security: least-privilege CI and security headers
 
 **Decision:** The CI workflow runs with read-only repository permissions (`contents: read`) and needs no secrets. `vercel.json` sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` (the app can't be embedded by other sites, which blocks clickjacking), a strict referrer policy and a Permissions-Policy that turns off camera, microphone and location.
 **Why:** A CI job that pull requests can trigger shouldn't be able to write to the repo or read secrets. The headers are cheap protection for a public URL.
-**Commit:** see the Phase 0 commit below
+**Commit:** [3b289b7](https://github.com/sarahs-domain/blueprint-vc/commit/3b289b7)
 
 ### D-17 · 2026-12-28 · Supabase auth settings match the app's rules
 
 **Decision:** In `supabase/config.jsonc`: minimum password length 8 (same as the sign-up form), email confirmation off (decision 5 in PLAN.md), site URL `http://localhost:5173`. Realtime and Storage are switched off because the app uses neither. The hosted project must get the same settings in its dashboard.
 **Why:** If the server allowed shorter passwords than the form, a request that bypasses the UI could create weak accounts. Turning off unused services shrinks what's exposed.
-**Commit:** see the Phase 0 commit below
+**Commit:** [3b289b7](https://github.com/sarahs-domain/blueprint-vc/commit/3b289b7)
