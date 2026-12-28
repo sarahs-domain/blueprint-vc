@@ -129,17 +129,17 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Decision:** Users can read their own projects, items and openings, but can't insert or change items and openings directly. All layout writes go through `save_project`, and copies through `duplicate_project`. Each runs in one transaction and checks ownership, limits (200 items, 20 openings), sizes, rotation, doors fitting their wall, and that newly placed furniture is still in the catalog. Supabase's default "everything for every signed-in user" table grants are revoked and replaced with the minimum per table and column (for example, a user may update only their own `name`, never `role`). Item ids come from the browser, so their key is `(project_id, id)`: one user's ids can never collide with, or reveal, another user's rows. Admins get no access to users' projects.
 **Why:** Row-level security alone decides *whose* rows you touch, not whether the data makes sense. A validated function makes "reject malformed data, allow drafts with warnings" (PLAN decision 7) hold even for requests that bypass the UI. AC-12's "retired items stay in existing layouts but can't be newly placed" needs to know what was there before the save, which only a function can check.
 **Evidence:** `tests/db/rules.test.ts`, 18 tests run in CI against a real database. Deliberately weakening one policy made the matching test fail.
-**Commit:** see the Phase 1 commit below
+**Commit:** [ad6dee9](https://github.com/sarahs-domain/blueprint-vc/commit/ad6dee9)
 
 ### D-21 · 2026-12-28 · **AI proposal (revised):** connect accounts and data together, not accounts first
 
 **Proposal:** The plan put real sign-in in Phase 1 and projects and the catalog in Phase 2, so the assistant first planned to wire only sign-in into the app.
 **Decision:** The database side followed the plan's split, but the app switched to Supabase for accounts, projects and the catalog in one step (`src/store/supabaseStore.ts`). It has the same interface as the prototype store, so no screen changed. The prototype store stays as the fallback when no Supabase settings are present.
 **Why:** Real accounts with fake local projects would have needed temporary glue code, and a confusing live site where projects silently stay in one browser. The browser walkthrough against a real database covers sign-up, projects, saving, duplicating, deleting, privacy between users and admin retirement: 23 steps, all passing.
-**Commit:** see the Phase 1 commit below
+**Commit:** [ad6dee9](https://github.com/sarahs-domain/blueprint-vc/commit/ad6dee9)
 
 ### D-22 · 2026-12-28 · Hosted setup through the Supabase Management API, with a revocable token
 
 **Decision:** The migration and seed were applied to the hosted project over HTTPS with a personal access token. The owner stored the token as a network secret in the session environment, so it never appeared in the chat or the repository. The migration is recorded in `supabase_migrations.schema_migrations`, so `supabase db push` treats it as already applied. Auth settings were checked and the site URL was set to the live address. The app uses the public publishable key; the secret service-role key was never retrieved.
 **Why:** It keeps secrets out of chat and Git (SPEC §10), and the token can be revoked as soon as setup is done.
-**Commit:** see the Phase 1 commit below
+**Commit:** [ad6dee9](https://github.com/sarahs-domain/blueprint-vc/commit/ad6dee9)
