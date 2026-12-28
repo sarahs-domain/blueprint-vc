@@ -111,3 +111,15 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Decision:** In `supabase/config.jsonc`: minimum password length 8 (same as the sign-up form), email confirmation off (decision 5 in PLAN.md), site URL `http://localhost:5173`. Realtime and Storage are switched off because the app uses neither. The hosted project must get the same settings in its dashboard.
 **Why:** If the server allowed shorter passwords than the form, a request that bypasses the UI could create weak accounts. Turning off unused services shrinks what's exposed.
 **Commit:** [3b289b7](https://github.com/sarahs-domain/blueprint-vc/commit/3b289b7)
+
+### D-18 · 2026-12-28 · `main` is the release branch; work reaches it by pull request
+
+**Decision:** Vercel deploys `main` to https://blueprint-vc-liart.vercel.app. Day-to-day work happens on `claude/elegant-franklin-egp3k9`, and it reaches `main` through a pull request that CI must pass and a team member merges. PR [#1](https://github.com/sarahs-domain/blueprint-vc/pull/1) brought in the approved prototype and Phase 0. The final `v1.0` tag goes on `main`.
+**Why:** The first deployment showed a 404 because `main` had no app code. Merging by pull request keeps `main` always deployable, gives a review point at each milestone, and matches the course's release-tag requirement.
+**Commit:** [77a4000](https://github.com/sarahs-domain/blueprint-vc/commit/77a4000)
+
+### D-19 · 2026-12-28 · Phase 0 complete
+
+**Decision:** Phase 0 is done. CI passes on every push; the app is live at the public URL; every route loads, including direct links (SPA rewrite); the four security headers are served; and the full 42-step browser walkthrough passes against the live site.
+**Why:** These are Phase 0's completion criteria in `docs/PLAN.md`. Next: Phase 1, schema and auth on Supabase.
+**Commit:** [77a4000](https://github.com/sarahs-domain/blueprint-vc/commit/77a4000)
