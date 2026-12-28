@@ -1,7 +1,11 @@
 # blueprint-vc
 final project for vibe coding class [tbd]
 
-Blueprint is an interactive 2D interior space planner. See `SPEC.md` for requirements, `docs/PLAN.md` for the implementation plan and `DECISIONS.md` for the decisions log.
+Blueprint is an interactive 2D interior space planner.
+
+**Live:** https://blueprint-vc-liart.vercel.app (Vercel deploys `main` on every merge)
+
+See `SPEC.md` for requirements, `docs/PLAN.md` for the implementation plan and `DECISIONS.md` for the decisions log.
 
 ## Current status: Frontend Prototype (Phase P)
 
