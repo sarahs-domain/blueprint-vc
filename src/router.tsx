@@ -7,12 +7,27 @@ import EditorPage from "./features/editor/EditorPage";
 import AnalysisPage from "./features/analysis/AnalysisPage";
 import CatalogAdminPage from "./features/admin/CatalogAdminPage";
 import { NotFoundPage } from "./components/NotFoundPage";
+import { Spinner } from "./components/ui";
 
 const homeFor = (role: Role) => (role === "admin" ? "/admin/catalog" : "/projects");
 
+/** Shown while the session is restored (live mode), so guards don't redirect too early. */
+function Loading() {
+  return (
+    <div className="bp-ambient grid min-h-dvh place-items-center text-steel" role="status" aria-label="Loading">
+      <Spinner className="size-6" />
+    </div>
+  );
+}
+
+function WhenReady({ children }: { children: React.ReactNode }) {
+  return useStore().ready ? children : <Loading />;
+}
+
 function RequireRole({ allow }: { allow: Role }) {
-  const { currentUser } = useStore();
+  const { currentUser, ready } = useStore();
   const location = useLocation();
+  if (!ready) return <Loading />;
   if (!currentUser) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (currentUser.role !== allow) {
     if (allow === "admin")
@@ -23,13 +38,14 @@ function RequireRole({ allow }: { allow: Role }) {
 }
 
 function Home() {
-  const { currentUser } = useStore();
+  const { currentUser, ready } = useStore();
+  if (!ready) return <Loading />;
   return <Navigate to={currentUser ? homeFor(currentUser.role) : "/login"} replace />;
 }
 
 export const router = createBrowserRouter([
   { path: "/", element: <Home /> },
-  { path: "/login", element: <AuthPage /> },
+  { path: "/login", element: <WhenReady><AuthPage /></WhenReady> },
   {
     element: <RequireRole allow="user" />,
     children: [

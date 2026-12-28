@@ -29,6 +29,12 @@
       {
         "allowAsProps": true
       }
+    ],
+    "vitest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
     ]
   },
   "ignorePatterns": [

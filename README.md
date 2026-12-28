@@ -38,11 +38,17 @@ The account menu (top-right avatar) has **Prototype controls** to simulate save 
 | `npm run lint` | oxlint: correctness, React hooks and accessibility rules |
 | `npm run typecheck` | TypeScript, no output files |
 | `npm run build` | Type-check and build to `dist/` |
-| `npm run check` | All of the above, the same steps CI runs on every push |
+| `npm run test:db` | Database rule tests (AC-02, 08 to 12, 15 on the server; roles; RLS) against local Supabase |
+| `npm run check` | Lint, typecheck, unit tests and build: the same steps CI runs on every push |
 
-## Backend setup (Phase 0 onwards)
+## Backend
 
-The prototype still runs on its mock store. These steps prepare the real backend that Phase 1 connects.
+The app has two modes, chosen when it starts:
+
+- **Live:** with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set, accounts, projects and the catalog are stored in Supabase.
+- **Prototype:** without them, it falls back to the fake in-memory data described above.
+
+Everything the server enforces is in `supabase/migrations/`: tables, constraints, row-level security, and the `save_project` and `duplicate_project` functions. `supabase/seed.sql` adds the demo catalog.
 
 ### Environment variables
 
@@ -61,11 +67,15 @@ The service-role key and the AI provider key never go in `.env` files or the bro
 npx supabase start
 ```
 
-This starts Postgres, auth and the REST API locally and prints a local URL and anon key for `.env.local`. These local keys only work on your machine. Configuration is in `supabase/config.jsonc`: 8-character minimum password, no email confirmation, sign-up on.
+This starts Postgres, auth and the REST API locally, applies the migrations and seed, and prints a local URL and anon key for `.env.local`. Then `npm run test:db` runs the database rule tests. These local keys only work on your machine. Configuration is in `supabase/config.jsonc`: 8-character minimum password, no email confirmation, sign-up on.
 
 ```bash
 npx supabase stop
 ```
+
+### Administrators
+
+Sign-up always creates a regular user. To make someone an admin, they register normally, then an operator runs `supabase/admin/promote-admin.sql` (with their email) in the Supabase SQL Editor.
 
 ### Deployment
 
