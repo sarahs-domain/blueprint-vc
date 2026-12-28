@@ -1,0 +1,126 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+@theme {
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  /* Wordmark only (approved exception to Inter, see DECISIONS.md) */
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+
+  /* SPEC §11 palette */
+  --color-navy: #20384e;
+  --color-steel: #315a7a;
+  --color-bluegray: #a4bac9;
+  --color-mist: #dce7ee;
+  --color-paper: #f8fafc;
+
+  /* Supporting tones (text, status) */
+  --color-ink: #172a3a;
+  --color-muted: #557085;
+  --color-line: #d5e0e8;
+  --color-danger: #b3412e;
+  --color-danger-soft: #fbeeeb;
+  --color-ok: #2f7558;
+  --color-ok-soft: #e7f2ec;
+  --color-amber: #9a6410;
+  --color-amber-soft: #fbf3e4;
+
+  --shadow-panel: 0 1px 2px rgb(32 56 78 / 0.06), 0 8px 24px -12px rgb(32 56 78 / 0.18);
+  --shadow-float: 0 2px 4px rgb(32 56 78 / 0.08), 0 16px 40px -16px rgb(32 56 78 / 0.35);
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  body {
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-steel);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /* Blueprint paper grid */
+  .bp-grid {
+    background-color: var(--color-paper);
+    background-image:
+      linear-gradient(to right, rgb(164 186 201 / 0.22) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(164 186 201 / 0.22) 1px, transparent 1px),
+      linear-gradient(to right, rgb(164 186 201 / 0.12) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(164 186 201 / 0.12) 1px, transparent 1px);
+    background-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px;
+  }
+  /* User area: soft, low-hue gradient with a faint white grid */
+  .bp-ambient {
+    background-color: #dfe6ee;
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.3) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.3) 1px, transparent 1px),
+      radial-gradient(1200px 700px at 12% -10%, #eef3f7 0%, transparent 60%),
+      radial-gradient(900px 700px at 100% 100%, #c9cfe0 0%, transparent 65%),
+      linear-gradient(160deg, #e7edf3 0%, #d6dfe8 45%, #ccd3e2 100%);
+    background-size: 48px 48px, 48px 48px, auto, auto, auto;
+    background-attachment: fixed;
+  }
+  /* Admin area: the "master blueprint" — light lines on navy */
+  .bp-cyanotype {
+    background-color: #1b3044;
+    background-image:
+      linear-gradient(to right, rgb(220 231 238 / 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(220 231 238 / 0.07) 1px, transparent 1px),
+      linear-gradient(to right, rgb(220 231 238 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(220 231 238 / 0.035) 1px, transparent 1px),
+      radial-gradient(900px 600px at 85% -10%, #315a7a 0%, transparent 60%),
+      linear-gradient(170deg, #20384e 0%, #182c3e 100%);
+    background-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px, auto, auto;
+    background-attachment: fixed;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .label-caps {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-bluegray) transparent;
+  }
+}
+
+/* Furniture symbols keep hairline strokes at any scale */
+.sym * {
+  vector-effect: non-scaling-stroke;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop-in {
+  from { transform: translateY(6px) scale(0.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.anim-sheet { animation: sheet-up 0.2s ease-out; }
+.anim-fade { animation: fade-in 0.15s ease-out; }
+.anim-pop { animation: pop-in 0.18s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet, .anim-fade, .anim-pop { animation: none; }
+}
