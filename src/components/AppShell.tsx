@@ -7,7 +7,7 @@ import { Logo } from "./Logo";
 import { Badge, Menu, MenuItem, Switch, cx, useToast } from "./ui";
 
 export function UserMenu() {
-  const { currentUser, signOut, settings, setSetting, resetDemo } = useStore();
+  const { currentUser, signOut, settings, setSetting, resetDemo, mode } = useStore();
   const navigate = useNavigate();
   const toast = useToast();
   if (!currentUser) return null;
@@ -33,7 +33,7 @@ export function UserMenu() {
           <div className="mx-1 border-t border-line" />
           <div className="px-2.5 pt-2.5 pb-1">
             <p className="label-caps flex items-center gap-1.5">
-              <FlaskConical className="size-3" aria-hidden /> Prototype controls
+              <FlaskConical className="size-3" aria-hidden /> {mode === "mock" ? "Prototype controls" : "Test controls"}
             </p>
             <div className="mt-2.5 flex items-center justify-between gap-3 text-[13px] text-ink">
               Simulate save failures
@@ -44,6 +44,7 @@ export function UserMenu() {
               <Switch label="Simulate AI failures" checked={settings.failAi} onChange={(v) => setSetting("failAi", v)} />
             </div>
           </div>
+          {mode === "mock" && (
           <MenuItem
             icon={<RotateCcw className="size-4" />}
             onClick={() => {
@@ -54,6 +55,7 @@ export function UserMenu() {
           >
             Reset demo data
           </MenuItem>
+          )}
           <div className="mx-1 my-1 border-t border-line" />
           <MenuItem
             icon={<LogOut className="size-4" />}

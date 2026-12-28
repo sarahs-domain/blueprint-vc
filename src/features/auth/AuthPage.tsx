@@ -11,7 +11,7 @@ import { DEMO_PASSWORD_HINT } from "../../data/seed";
 type Mode = "signin" | "register";
 
 export default function AuthPage() {
-  const { currentUser, signIn, register } = useStore();
+  const { currentUser, signIn, register, mode: storeMode } = useStore();
   const [params, setParams] = useSearchParams();
   const mode: Mode = params.get("mode") === "register" ? "register" : "signin";
   const location = useLocation();
@@ -50,7 +50,8 @@ export default function AuthPage() {
     if (Object.values(next).some(Boolean)) return;
     setBusy(true);
     const res = mode === "register" ? await register(name, email, password) : await signIn(email, password);
-    setBusy(false);
+    // On success the live store finishes loading your data, then this page redirects; stay busy until then.
+    if (!res.ok || storeMode === "mock") setBusy(false);
     if (!res.ok) setFormError(res.error);
   };
 
@@ -197,7 +198,8 @@ export default function AuthPage() {
             </p>
           </div>
 
-          {/* Prototype helper */}
+          {/* Prototype helper: the demo accounts exist only in the mock store */}
+          {storeMode === "mock" && (
           <div className="mt-4 rounded-lg border border-dashed border-bluegray bg-white/80 px-4 py-3 text-[12.5px] text-muted backdrop-blur-sm">
             <p className="label-caps mb-1.5">Prototype demo accounts</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -210,6 +212,7 @@ export default function AuthPage() {
             </div>
             <p className="mt-1">Password: {DEMO_PASSWORD_HINT}.</p>
           </div>
+          )}
         </section>
       </div>
     </div>

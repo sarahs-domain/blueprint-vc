@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Archive, ArchiveRestore, Check, Pencil, Plus, Search, Tag, X } from "lucide-react";
 import { useStore } from "../../store/AppStore";
 import { AppShell } from "../../components/AppShell";
@@ -46,7 +46,7 @@ export default function CatalogAdminPage() {
 /* ---------------- Items ---------------- */
 
 function ItemsTab() {
-  const { furniture, categories, categoryById, allProjects, setFurnitureStatus } = useStore();
+  const { furniture, categories, categoryById, furnitureUsage: usage, setFurnitureStatus } = useStore();
   const toast = useToast();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
@@ -54,12 +54,6 @@ function ItemsTab() {
   const [editing, setEditing] = useState<Furniture | "new" | null>(null);
   const [retiring, setRetiring] = useState<Furniture | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const usage = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of allProjects) for (const i of p.items) m.set(i.furnitureId, (m.get(i.furnitureId) ?? 0) + 1);
-    return m;
-  }, [allProjects]);
 
   const rows = furniture
     .filter((f) => (cat === "all" || f.categoryId === cat) && (status === "all" || f.status === status) && f.name.toLowerCase().includes(q.trim().toLowerCase()))

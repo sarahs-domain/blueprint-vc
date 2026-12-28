@@ -3,6 +3,8 @@ import type { Category, Furniture, Opening, PlacedItem, Project, User } from "..
 import { ROTATIONS, WALLS } from "../types";
 import { seedCategories, seedFurniture, seedProjects, seedUsers } from "../data/seed";
 import { LIMITS } from "../lib/validation";
+import { supabase } from "../lib/supabase";
+import { useSupabaseStore } from "./supabaseStore";
 
 /**
  * In-memory mock backend for the frontend prototype (Phase P).
@@ -10,7 +12,7 @@ import { LIMITS } from "../lib/validation";
  * UI behaves realistically; it will be replaced by Supabase in later phases.
  */
 
-interface Settings {
+export interface Settings {
   failSave: boolean;
   failAi: boolean;
 }
@@ -36,7 +38,7 @@ export interface ProjectDraft {
   openings: Opening[];
 }
 
-type Result = { ok: true } | { ok: false; error: string };
+export type Result = { ok: true } | { ok: false; error: string };
 
 const KEY = "blueprint-prototype-v2";
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -88,7 +90,7 @@ function validateDraft(d: ProjectDraft, db: DB): string | null {
   return null;
 }
 
-function useStoreValue() {
+function useMockStore() {
   const [state, setState] = useState<State>(loadState);
   // Latest state for async actions (they resolve after a delay). Render code reads `state` directly.
   const stateRef = useRef(state);
@@ -249,14 +251,24 @@ function useStoreValue() {
   );
 
   const furnitureById = useMemo(() => new Map(state.db.furniture.map((f) => [f.id, f])), [state.db.furniture]);
+  /** How many layouts use each catalog item (admin "In layouts" column). */
+  const furnitureUsage = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of state.db.projects) for (const id of new Set(p.items.map((i) => i.furnitureId))) m.set(id, (m.get(id) ?? 0) + 1);
+    return m;
+  }, [state.db.projects]);
   const categoryById = useMemo(() => new Map(state.db.categories.map((c) => [c.id, c])), [state.db.categories]);
 
   return {
+    /** "mock": prototype data in this browser; "live": Supabase. */
+    mode: "mock" as "mock" | "live",
+    /** False until the session (and its data) has loaded. */
+    ready: true,
     currentUser,
     settings: state.settings,
     categories: state.db.categories,
     furniture: state.db.furniture,
-    allProjects: state.db.projects,
+    furnitureUsage,
     myProjects,
     furnitureById,
     categoryById,
@@ -264,11 +276,14 @@ function useStoreValue() {
   };
 }
 
-type Store = ReturnType<typeof useStoreValue>;
+export type Store = ReturnType<typeof useMockStore>;
 const Ctx = createContext<Store | null>(null);
 
+// Chosen once at startup: Supabase when VITE_SUPABASE_URL/ANON_KEY are set, else the prototype mock.
+const useStoreImpl: () => Store = supabase ? useSupabaseStore : useMockStore;
+
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const value = useStoreValue();
+  const value = useStoreImpl();
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
