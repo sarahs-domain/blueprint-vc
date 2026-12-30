@@ -151,3 +151,21 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Decision:** A, approved by the owner and added to SPEC FR-05 and §6. The set grew from 17 to 32 drawings, adding bathroom, kitchen, laundry, a crib, bench/ottoman, piano and rug. `furniture.symbol` is null for automatic, or a name the database checks against the fixed list. Unmatched names show an outlined box with initials instead of the X, which on plans reads as "void".
 **Why not B:** generated images shown to every user would have to be cleaned of scripts first, the style would not match, and it would add per-item cost plus a dependency on an AI provider that isn't chosen until Phase 6. A fixed list means the database can reject anything else, markup included (tested).
 **Evidence:** `src/components/FurnitureSymbol.test.ts` covers name matching, initials, and that the database's allowed list equals the app's. `tests/db/rules.test.ts` covers admin-only changes and the rejection of unknown names.
+
+### D-24 · 2026-12-30 · Phase 2 (catalog and projects) complete
+
+**Done when (PLAN §5):** AC-02 (server), 09, 11, 12 and 15 pass, and both role flows work.
+**Evidence:**
+- `npm run test:db`: 19 tests on a real database, including AC-02, 09, 11, 12 and 15 on the server.
+- Browser walkthroughs against a real database:
+  - User flow, 23 steps: register, create, save, reload, duplicate, delete, privacy between users.
+  - Admin flow, 24 steps: add, rename and deactivate categories, including duplicate and blank names; add, edit, search, retire and reactivate items, including size limits. Also: a deactivated category's items leave the user's catalog but stay in saved layouts, which still save; and the "In layouts" count.
+- The live site is connected to the hosted database, and the owner's admin account is in use.
+
+**Fixes found on the way:**
+- Dialogs moved the cursor back to the first field on every keystroke (found by the owner).
+- "Add category" and rename could be sent twice by a double-click or Enter, and the second request answered "already exists".
+- The category on/off button had no error message.
+- "Duplicate" could make two copies on a fast double-click.
+
+**Not done here:** catalog edits by one admin don't appear in another open browser until reload (no live sync); not required by the SPEC.

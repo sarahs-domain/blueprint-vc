@@ -337,41 +337,59 @@ function CategoriesTab() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editErr, setEditErr] = useState<string | null>(null);
+  // "new" or a category id while its request is running; blocks repeat clicks and Enter presses.
+  const [pending, setPending] = useState<string | null>(null);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
+    if (pending) return;
     const err = validateName(newName, "Category name");
     setNewErr(err);
     if (err) return;
+    setPending("new");
     try {
       await saveCategory(newName);
       setNewName("");
       toast.push({ tone: "ok", title: "Category added" });
     } catch (x) {
       setNewErr((x as Error).message);
+    } finally {
+      setPending(null);
     }
   };
 
   const rename = async (c: Category) => {
+    if (pending) return;
     const err = validateName(editName, "Category name");
     setEditErr(err);
     if (err) return;
+    setPending(c.id);
     try {
       await saveCategory(editName, c.id);
       setEditId(null);
       toast.push({ tone: "ok", title: "Category renamed" });
     } catch (x) {
       setEditErr((x as Error).message);
+    } finally {
+      setPending(null);
     }
   };
 
   const toggle = async (c: Category) => {
-    await setCategoryActive(c.id, !c.active);
-    toast.push({
-      tone: "ok",
-      title: c.active ? `“${c.name}” deactivated` : `“${c.name}” reactivated`,
-      description: c.active ? "Its items are hidden from the editor catalog. Existing layouts are unchanged." : undefined,
-    });
+    if (pending) return;
+    setPending(c.id);
+    try {
+      await setCategoryActive(c.id, !c.active);
+      toast.push({
+        tone: "ok",
+        title: c.active ? `“${c.name}” deactivated` : `“${c.name}” reactivated`,
+        description: c.active ? "Its items are hidden from the editor catalog. Existing layouts are unchanged." : undefined,
+      });
+    } catch (x) {
+      toast.push({ tone: "danger", title: "Couldn't update category", description: (x as Error).message });
+    } finally {
+      setPending(null);
+    }
   };
 
   return (
@@ -389,7 +407,7 @@ function CategoriesTab() {
           />
           {newErr && <p className="mt-1.5 text-[12.5px] text-danger" role="alert">{newErr}</p>}
         </div>
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" loading={pending === "new"}>
           <Plus className="size-4" aria-hidden /> Add category
         </Button>
       </form>
@@ -416,7 +434,7 @@ function CategoriesTab() {
                       }}
                       className="h-9 max-w-xs flex-1"
                     />
-                    <IconButton size="sm" label="Save name" onClick={() => rename(c)}>
+                    <IconButton size="sm" label="Save name" disabled={pending === c.id} onClick={() => rename(c)}>
                       <Check className="size-4" />
                     </IconButton>
                     <IconButton size="sm" label="Cancel" onClick={() => setEditId(null)}>
@@ -447,7 +465,7 @@ function CategoriesTab() {
                   >
                     <Pencil className="size-4" />
                   </IconButton>
-                  <IconButton size="sm" label={c.active ? `Deactivate ${c.name}` : `Reactivate ${c.name}`} onClick={() => toggle(c)}>
+                  <IconButton size="sm" label={c.active ? `Deactivate ${c.name}` : `Reactivate ${c.name}`} disabled={pending === c.id} onClick={() => toggle(c)}>
                     {c.active ? <Archive className="size-4" /> : <ArchiveRestore className="size-4" />}
                   </IconButton>
                 </div>

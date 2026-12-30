@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { ChartPie, CircleCheck, Copy, Ellipsis, Info, PencilRuler, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useStore } from "../../store/AppStore";
@@ -18,12 +18,17 @@ export default function ProjectsPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
+  const duplicating = useRef(false);
   const onDuplicate = async (p: Project) => {
+    if (duplicating.current) return; // one copy at a time, however fast the clicks
+    duplicating.current = true;
     try {
       await duplicateProject(p.id);
       toast.push({ tone: "ok", title: "Project duplicated", description: `“${p.name} (copy)” is ready to edit.` });
     } catch (e) {
       toast.push({ tone: "danger", title: "Couldn't duplicate project", description: (e as Error).message });
+    } finally {
+      duplicating.current = false;
     }
   };
 
