@@ -169,3 +169,24 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 - "Duplicate" could make two copies on a fast double-click.
 
 **Not done here:** catalog edits by one admin don't appear in another open browser until reload (no live sync); not required by the SPEC.
+
+### D-25 · 2026-12-30 · **Owner decision:** "Test controls" stay visible on the live site
+
+**Decision:** The account menu keeps the switches that simulate a save failure or an AI failure, in live mode as well ("Test controls").
+**Why:** Graders and reviewers can trigger the error, retry and unsaved-changes states themselves, without needing a broken network. They affect only the visitor's own browser session: nothing is sent to the server, and other users aren't affected.
+
+### D-26 · 2026-12-30 · Phase 3 (geometry engine) complete
+
+**Done when (PLAN §5):** AC-03 to AC-07 pass as unit tests, including tolerance and rotation.
+**Evidence:** `src/lib/geometry.test.ts` (the ACs) and `src/lib/geometry.edge.test.ts`, 26 edge cases:
+- Floating-point noise at a shared edge or a wall: `0.1 + 0.2`, and `0.1 + 1.1` in a 1.2 m room.
+- A 1 mm overlap is still caught, at the storage precision.
+- Corner contact, containment, identical footprints, three-way overlaps.
+- Each of the four walls, touching versus crossing by 1 cm.
+- All four rotations, with the top-left anchor fixed.
+- Rotation creating or clearing an overlap or an out-of-bounds warning.
+- Empty and full rooms, fractional room sizes.
+
+Removing the tolerance (EPS = 0) makes both noise tests fail, so they test what they claim.
+**Fix found:** an item with a non-finite position or size (NaN) passed every check silently, because every comparison with NaN is false. It's now flagged as out of bounds. The database already rejected such values, so this only hardens the editor against bad local state.
+**Note:** the server deliberately doesn't check overlaps or bounds: drafts with warnings can be saved (PLAN decision 7). It validates ranges and structure only.

@@ -1,6 +1,6 @@
 import type { Opening, PlacedItem, Rotation, Wall } from "../types";
 
-/** Floating-point tolerance shared by client and (later) server checks. */
+/** Floating-point tolerance (meters) for overlap and bounds checks: far below the 1 mm storage precision. */
 export const EPS = 1e-6;
 
 export interface Rect {
@@ -37,6 +37,9 @@ export function boundsOverflow(r: Rect, room: RoomSize) {
 }
 
 export function isOutOfBounds(r: Rect, room: RoomSize) {
+  // A broken number (NaN/Infinity) can't be placed anywhere: flag it rather than let every
+  // comparison below quietly come out false.
+  if (![r.x, r.y, r.w, r.h].every(Number.isFinite)) return true;
   const o = boundsOverflow(r, room);
   return o.left > 0 || o.top > 0 || o.right > 0 || o.bottom > 0;
 }
