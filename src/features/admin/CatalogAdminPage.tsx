@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Archive, ArchiveRestore, Check, Pencil, Plus, Search, Tag, X } from "lucide-react";
 import { useStore } from "../../store/AppStore";
 import { AppShell } from "../../components/AppShell";
-import { SymbolIcon } from "../../components/FurnitureSymbol";
+import { SYMBOLS, SYMBOL_LABELS, SymbolIcon, isSymbolKind, symbolFor } from "../../components/FurnitureSymbol";
 import { Badge, Button, Dialog, Field, IconButton, Segmented, Select, TextInput, cx, useToast } from "../../components/ui";
 import { fmtCmDims } from "../../lib/format";
 import { LIMITS, parseNumber, validateName, validateRange } from "../../lib/validation";
@@ -115,7 +115,7 @@ function ItemsTab() {
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-3">
                     <span className={cx("grid size-9 shrink-0 place-items-center rounded-md border border-line bg-paper", f.status === "inactive" ? "text-bluegray" : "text-steel")}>
-                      <SymbolIcon name={f.name} w={f.defaultWidth} l={f.defaultLength} size={28} />
+                      <SymbolIcon name={f.name} symbol={f.symbol} w={f.defaultWidth} l={f.defaultLength} size={28} />
                     </span>
                     <span className={cx("font-medium", f.status === "active" ? "text-ink" : "text-muted")}>{f.name}</span>
                   </div>
@@ -140,7 +140,7 @@ function ItemsTab() {
         {rows.map((f) => (
           <li key={f.id} className="flex items-center gap-3 px-4 py-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-md border border-line bg-paper text-steel">
-              <SymbolIcon name={f.name} w={f.defaultWidth} l={f.defaultLength} size={30} />
+              <SymbolIcon name={f.name} symbol={f.symbol} w={f.defaultWidth} l={f.defaultLength} size={30} />
             </span>
             <div className="min-w-0 flex-1">
               <p className={cx("truncate text-sm font-medium", f.status === "active" ? "text-ink" : "text-muted")}>{f.name}</p>
@@ -224,6 +224,7 @@ function ItemDialog({ item, onClose }: { item: Furniture | "new" | null; onClose
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? "");
   const [w, setW] = useState(existing ? String(Math.round(existing.defaultWidth * 100)) : "");
   const [l, setL] = useState(existing ? String(Math.round(existing.defaultLength * 100)) : "");
+  const [symbol, setSymbol] = useState<string>(existing?.symbol ?? "");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
 
@@ -249,6 +250,7 @@ function ItemDialog({ item, onClose }: { item: Furniture | "new" | null; onClose
         defaultWidth: roundMm(parseNumber(w)! / 100),
         defaultLength: roundMm(parseNumber(l)! / 100),
         status: existing?.status ?? "active",
+        symbol: isSymbolKind(symbol) ? symbol : null,
       });
       toast.push({ tone: "ok", title: existing ? "Item updated" : "Item added to catalog" });
       onClose();
@@ -261,6 +263,15 @@ function ItemDialog({ item, onClose }: { item: Furniture | "new" | null; onClose
 
   const wn = parseNumber(w);
   const ln = parseNumber(l);
+  const chosen = isSymbolKind(symbol) ? symbol : null;
+  const matched = symbolFor(name);
+  const symbolHint = chosen
+    ? "Used everywhere this item is drawn."
+    : !name.trim()
+      ? "Matched from the item name once you type one."
+      : matched === "generic"
+        ? "No drawing matches this name, so it shows a box with its initials. Pick one above if a drawing fits."
+        : `Matched from the name: ${SYMBOL_LABELS[matched]}.`;
 
   return (
     <Dialog
@@ -290,7 +301,7 @@ function ItemDialog({ item, onClose }: { item: Furniture | "new" | null; onClose
             </Field>
           </div>
           <div className="hidden w-28 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-line bg-paper text-steel sm:flex" aria-hidden>
-            {wn && ln && wn > 0 && ln > 0 ? <SymbolIcon name={name} w={wn} l={ln} size={72} /> : <span className="text-[12px] text-muted">Preview</span>}
+            {wn && ln && wn > 0 && ln > 0 ? <SymbolIcon name={name} symbol={chosen} w={wn} l={ln} size={72} /> : <span className="text-[12px] text-muted">Preview</span>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -302,6 +313,14 @@ function ItemDialog({ item, onClose }: { item: Furniture | "new" | null; onClose
           </Field>
         </div>
         <p className="-mt-1 text-[12px] text-muted">Default size for new placements, {minCm}–{maxCm} cm. Stored in meters.</p>
+        <Field label="Symbol" htmlFor="fi-sym" hint={symbolHint}>
+          <Select
+            id="fi-sym"
+            value={symbol}
+            onChange={setSymbol}
+            options={[{ value: "", label: "Automatic (from the name)" }, ...SYMBOLS.map(([value, label]) => ({ value, label }))]}
+          />
+        </Field>
         <button type="submit" hidden aria-label="Submit" />
       </form>
     </Dialog>

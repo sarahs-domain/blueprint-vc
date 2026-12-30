@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Category, Furniture, Opening, PlacedItem, Project, Rotation, User } from "../types";
 import { supabase as client } from "../lib/supabase";
+import { isSymbolKind } from "../components/FurnitureSymbol";
 import { LIMITS } from "../lib/validation";
 import type { ProjectDraft, Result, Settings, Store } from "./AppStore";
 
@@ -17,8 +18,9 @@ interface ProjectRow {
   id: string; user_id: string; name: string; room_width: number; room_length: number;
   created_at: string; updated_at: string; placed_items?: ItemRow[]; openings?: OpeningRow[];
 }
-interface FurnitureRow { id: string; name: string; category_id: string; default_width: number; default_length: number; status: Furniture["status"] }
+interface FurnitureRow { id: string; name: string; category_id: string; default_width: number; default_length: number; status: Furniture["status"]; symbol: string | null }
 
+const FURNITURE_SELECT = "id, name, category_id, default_width, default_length, status, symbol";
 const PROJECT_SELECT = "id, user_id, name, room_width, room_length, created_at, updated_at, placed_items(*), openings(*)";
 
 const toProject = (r: ProjectRow): Project => ({
@@ -39,6 +41,7 @@ const toProject = (r: ProjectRow): Project => ({
 const toFurniture = (r: FurnitureRow): Furniture => ({
   id: r.id, name: r.name, categoryId: r.category_id,
   defaultWidth: Number(r.default_width), defaultLength: Number(r.default_length), status: r.status,
+  symbol: isSymbolKind(r.symbol) ? r.symbol : null,
 });
 
 const itemPayload = (i: PlacedItem) => ({ id: i.id, furnitureId: i.furnitureId, x: i.x, y: i.y, width: i.width, length: i.length, rotation: i.rotation });
@@ -74,7 +77,7 @@ export function useSupabaseStore(): Store {
   const loadCatalog = useCallback(async () => {
     const [c, f] = await Promise.all([
       sb.from("categories").select("id, name, active").order("name"),
-      sb.from("furniture").select("id, name, category_id, default_width, default_length, status").order("name"),
+      sb.from("furniture").select(FURNITURE_SELECT).order("name"),
     ]);
     if (c.error || f.error) throw c.error ?? f.error;
     setCategories(c.data as Category[]);
@@ -215,9 +218,10 @@ export function useSupabaseStore(): Store {
         default_width: item.defaultWidth,
         default_length: item.defaultLength,
         status: item.status,
+        symbol: item.symbol ?? null,
       };
       const q = item.id ? sb.from("furniture").update(row).eq("id", item.id) : sb.from("furniture").insert(row);
-      const { data, error } = await q.select("id, name, category_id, default_width, default_length, status").single();
+      const { data, error } = await q.select(FURNITURE_SELECT).single();
       if (error) throw new Error(friendly(error, "Couldn't save the item."));
       const f = toFurniture(data as FurnitureRow);
       setFurniture((fs) => (item.id ? fs.map((x) => (x.id === f.id ? f : x)) : [...fs, f]).sort((a, b) => a.name.localeCompare(b.name)));

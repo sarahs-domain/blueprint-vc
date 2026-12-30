@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent 
 import type { Furniture, Opening, PlacedItem, Wall } from "../../types";
 import { doorClearance, footprint, nearestWall, roundMm, snapTo, wallLength, type LayoutAnalysis } from "../../lib/geometry";
 import { LIMITS } from "../../lib/validation";
-import { FurnitureSymbol, symbolFor } from "../../components/FurnitureSymbol";
+import { FurnitureSymbol, resolveSymbol } from "../../components/FurnitureSymbol";
 
 export interface View {
   zoom: number;
@@ -512,7 +512,8 @@ export function EditorCanvas({
                   <rect x={fx} y={fy} width={fw} height={fh} fill={bad ? C.dangerSoft : isSel ? "#EEF4F8" : "#fff"} fillOpacity={0.94} />
                   <g transform={`rotate(${it.rotation} ${cxp} ${cyp})`} color={bad ? C.danger : isSel ? C.navy : C.steel}>
                     <FurnitureSymbol
-                      kind={symbolFor(f?.name ?? "")}
+                      kind={resolveSymbol(f)}
+                      label={showLabel ? undefined : f?.name}
                       x={cxp - (it.width * ppm) / 2}
                       y={cyp - (it.length * ppm) / 2}
                       width={it.width * ppm}

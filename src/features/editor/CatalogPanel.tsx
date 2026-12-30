@@ -101,7 +101,7 @@ export function CatalogPanel({ onAdd, onAddOpening }: { onAdd: (furnitureId: str
                     title={`Add ${f.name} (or drag onto the plan)`}
                   >
                     <span className="grid size-10 shrink-0 place-items-center rounded-md border border-line bg-paper text-steel transition group-hover:border-bluegray group-hover:bg-white">
-                      <SymbolIcon name={f.name} w={f.defaultWidth} l={f.defaultLength} size={32} />
+                      <SymbolIcon name={f.name} symbol={f.symbol} w={f.defaultWidth} l={f.defaultLength} size={32} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px] font-medium text-ink">{f.name}</span>

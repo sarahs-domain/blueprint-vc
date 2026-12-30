@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Furniture, Opening, PlacedItem } from "../types";
 import { analyzeLayout, doorClearance, footprint } from "../lib/geometry";
-import { FurnitureSymbol, symbolFor } from "./FurnitureSymbol";
+import { FurnitureSymbol, resolveSymbol } from "./FurnitureSymbol";
 
 /** Static, read-only plan drawing in meter units (cards, analysis preview). */
 export function PlanThumbnail({
@@ -72,7 +72,7 @@ export function PlanThumbnail({
           <g key={it.id}>
             <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={bad ? "#FBEEEB" : "#F8FAFC"} />
             <g transform={`rotate(${it.rotation} ${cx} ${cy})`} color={bad ? "#B3412E" : "#315A7A"}>
-              <FurnitureSymbol kind={symbolFor(f?.name ?? "")} x={cx - it.width / 2} y={cy - it.length / 2} width={it.width} height={it.length} strokeWidth={1} />
+              <FurnitureSymbol kind={resolveSymbol(f)} x={cx - it.width / 2} y={cy - it.length / 2} width={it.width} height={it.length} strokeWidth={1} />
             </g>
           </g>
         );

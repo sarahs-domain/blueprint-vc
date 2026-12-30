@@ -90,6 +90,7 @@ This document defines the required behavior, not a prescribed technology stack. 
 
 - Administrators can list, create and edit furniture items, manage categories and remove items from the active catalog.
 - Each item has a name, category, default dimensions and active/inactive status.
+- *(Approved 2026-12-30)* Each item also has an optional **symbol**: the top-down drawing used for it in the catalog, editor and thumbnails. Administrators pick one from the built-in set or leave it on automatic, which matches a drawing from the item name. Items with no matching drawing show an outlined box with their initials. Symbols are a fixed list checked by the server; no uploaded or generated images.
 - Proposed deletion policy: deactivate referenced catalog items rather than hard-delete them, preserving existing projects. Inactive items must not appear in the selection catalog for new placements.
 - Validate all catalog inputs and enforce administrator authorization server-side.
 
@@ -123,7 +124,7 @@ Use persistent storage with referential integrity. Names below are logical entit
 | --- | --- | --- |
 | Users | `id`, `name`, `email`, `role` | Unique email; role is user/admin; credentials managed securely by the authentication layer. |
 | Projects | `id`, `user_id`, `name`, `room_length`, `room_width` | Owner required; nonempty name; positive finite dimensions. |
-| Furniture | `id`, `name`, `category`, `default_length`, `default_width`, `status` | Nonempty name/category; positive finite dimensions; active/inactive status. |
+| Furniture | `id`, `name`, `category`, `default_length`, `default_width`, `status`, `symbol` | Nonempty name/category; positive finite dimensions; active/inactive status; `symbol` empty (automatic) or one of the built-in drawings. |
 | PlacedItems | `id`, `project_id`, `furniture_id`, `x`, `y`, `length`, `width`, `rotation` | Valid project/catalog references; finite coordinates; positive finite dimensions; rotation in allowed set. |
 | Openings *(added 2026-12-17)* | `id`, `project_id`, `kind`, `wall`, `offset`, `width`, `hinge` | Valid project reference; kind is door/window; wall is top/right/bottom/left; width 0.3–5 m and no longer than the wall; `offset ≥ 0` and `offset + width ≤ wall length`; hinge is start/end. At most 20 per project. |
 
