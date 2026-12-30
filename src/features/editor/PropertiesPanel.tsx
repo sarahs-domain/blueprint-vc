@@ -49,7 +49,7 @@ export function ItemProperties({
       <Section>
         <div className="flex items-center gap-3">
           <span className="grid size-12 shrink-0 place-items-center rounded-lg border border-line bg-paper text-steel">
-            <SymbolIcon name={furniture?.name ?? ""} w={item.width} l={item.length} size={38} />
+            <SymbolIcon name={furniture?.name ?? ""} symbol={furniture?.symbol} w={item.width} l={item.length} size={38} />
           </span>
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-semibold text-navy">{label}</h2>

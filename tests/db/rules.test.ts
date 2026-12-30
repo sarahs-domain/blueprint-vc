@@ -129,6 +129,27 @@ describe("AC-11: catalog changes are admin-only", () => {
       expect(r.error, String(w)).not.toBeNull();
     }
   });
+  it("an admin can choose an item's drawing; only known drawings are accepted", async () => {
+    const { data: cat } = await admin.c.from("categories").select("id").limit(1).single();
+    const { data: f, error } = await admin.c
+      .from("furniture")
+      .insert({ name: `Vanity ${run}`, category_id: cat!.id, default_width: 0.8, default_length: 0.5, symbol: "sink" })
+      .select("id, symbol")
+      .single();
+    expect(error).toBeNull();
+    expect(f!.symbol).toBe("sink");
+    // back to automatic
+    expect((await admin.c.from("furniture").update({ symbol: null }).eq("id", f!.id).select("symbol").single()).data?.symbol).toBeNull();
+    // unknown names (including markup) are rejected by the database
+    for (const bad of ["spaceship", "<svg onload=alert(1)>", ""]) {
+      const r = await admin.c.from("furniture").update({ symbol: bad }).eq("id", f!.id);
+      expect(r.error?.code, bad).toBe("23514");
+    }
+    // a regular user can't change it
+    const upd = await alice.c.from("furniture").update({ symbol: "toilet" }).eq("id", f!.id).select();
+    expect(upd.data ?? []).toHaveLength(0);
+    expect((await alice.c.from("furniture").select("symbol").eq("id", f!.id).single()).data?.symbol).toBeNull();
+  });
 });
 
 describe("AC-10: projects are private to their owner", () => {

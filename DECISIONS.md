@@ -143,3 +143,11 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Decision:** The migration and seed were applied to the hosted project over HTTPS with a personal access token. The owner stored the token as a network secret in the session environment, so it never appeared in the chat or the repository. The migration is recorded in `supabase_migrations.schema_migrations`, so `supabase db push` treats it as already applied. Auth settings were checked and the site URL was set to the live address. The app uses the public publishable key; the secret service-role key was never retrieved.
 **Why:** It keeps secrets out of chat and Git (SPEC §10), and the token can be revoked as soon as setup is done.
 **Commit:** [ad6dee9](https://github.com/sarahs-domain/blueprint-vc/commit/ad6dee9)
+
+### D-23 · 2026-12-30 · **Owner request:** furniture symbols chosen by admins, from a fixed set
+
+**Request:** The owner added "Sink" and "Shower" to the catalog and got a box with an X, while the original items had detailed drawings. They asked for a "sketch generator" for any item.
+**Options:** (A) more hand-drawn symbols, matched from the name, plus a symbol picker for admins; (B) AI-generated drawings for any name.
+**Decision:** A, approved by the owner and added to SPEC FR-05 and §6. The set grew from 17 to 32 drawings, adding bathroom, kitchen, laundry, a crib, bench/ottoman, piano and rug. `furniture.symbol` is null for automatic, or a name the database checks against the fixed list. Unmatched names show an outlined box with initials instead of the X, which on plans reads as "void".
+**Why not B:** generated images shown to every user would have to be cleaned of scripts first, the style would not match, and it would add per-item cost plus a dependency on an AI provider that isn't chosen until Phase 6. A fixed list means the database can reject anything else, markup included (tested).
+**Evidence:** `src/components/FurnitureSymbol.test.ts` covers name matching, initials, and that the database's allowed list equals the app's. `tests/db/rules.test.ts` covers admin-only changes and the rejection of unknown names.

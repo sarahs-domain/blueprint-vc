@@ -1,3 +1,4 @@
+import type { SymbolKind } from "./components/FurnitureSymbol";
 export type Role = "user" | "admin";
 export type Rotation = 0 | 90 | 180 | 270;
 export const ROTATIONS: Rotation[] = [0, 90, 180, 270];
@@ -23,6 +24,8 @@ export interface Furniture {
   defaultWidth: number;
   defaultLength: number;
   status: "active" | "inactive";
+  /** Drawing chosen by an admin; null or missing means "match it from the name". */
+  symbol?: SymbolKind | null;
 }
 
 /**
