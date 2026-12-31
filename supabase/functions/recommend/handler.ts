@@ -32,8 +32,9 @@ export const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const DEFAULT_MODEL = "gemini-flash-latest";
-const GEMINI_TIMEOUT_MS = 20_000;
+/** Flash-Lite answers in a few seconds; the full Flash model "thinks" first and could pass 20 s on the free tier. */
+const DEFAULT_MODEL = "gemini-flash-lite-latest";
+const GEMINI_TIMEOUT_MS = 40_000;
 /** Gemini's free tier often answers 503 "model overloaded" for a moment; one quick retry usually works. */
 const RETRY_STATUSES = new Set([500, 502, 503, 504]);
 const RETRY_DELAY_MS = 1_500;

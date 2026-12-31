@@ -90,7 +90,7 @@ describe("AC-13: recommendations for your own project", () => {
     await call(ana.token, { projectId: project });
     expect(calls[0]!.url).not.toContain("test-key-not-real");
     expect((calls[0]!.init.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-key-not-real");
-    expect(calls[0]!.url).toContain("/models/gemini-flash-latest:generateContent");
+    expect(calls[0]!.url).toContain("/models/gemini-flash-lite-latest:generateContent");
   });
 
   it("uses GEMINI_MODEL when set", async () => {

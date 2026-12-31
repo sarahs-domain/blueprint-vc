@@ -249,7 +249,7 @@ export function useSupabaseStore(): Store {
     },
     /** AI recommendations from the `recommend` Edge Function (Gemini on the server). */
     async getRecommendations(projectId: string): Promise<{ title: string; body: string }[]> {
-      const { data, error } = await sb.functions.invoke("recommend", { body: { projectId }, timeout: 30_000 });
+      const { data, error } = await sb.functions.invoke("recommend", { body: { projectId }, timeout: 60_000 });
       if (!error) return (data as { recommendations: { title: string; body: string }[] }).recommendations;
       // Our function answers errors as { error: "message written for people" }.
       const ctx = (error as { context?: Response }).context;
