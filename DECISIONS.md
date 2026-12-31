@@ -211,3 +211,16 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
 - The phone's properties sheet covered the item being edited. The plan now slides up just enough to keep it visible.
 - The phone's furniture sheet wasn't a dialog for assistive technology: no dialog role, no focus move, no Escape. It now behaves like the other dialogs.
 - A dialog's delayed autofocus could pull the cursor back to the first field if you had already tapped another one. Typing into the second field immediately after opening went wrong 2 times in 30 before the fix and 0 times in 30 after.
+
+### D-28 · 2026-12-31 · Phase 5 (Space Analysis) complete
+
+**Done when (PLAN §5):** AC-07 is shown in the UI, and metrics are withheld for invalid layouts.
+**Evidence (browser walkthrough, 28 steps, desktop and 375 px phone):**
+- AC-07: 2 m² and 1 m² items in a 4 × 5 m room show Floor 20.00 m², Furniture 3.00 m², Free 17.00 m², and a donut announced as "15% of the floor is occupied".
+- "Space analysis" saves first. If that save fails, it stays in the editor with the error and keeps the changes (tested with the save-failure test control).
+- An overlapping layout keeps the floor area, withholds furniture, free and the donut with the reason, and lists the overlap. "Show me" returns to the editor with that item selected.
+- No sideways scrolling on the phone.
+
+**Fixes found:**
+- Withheld numbers showed "—", which screen readers read as "dash", or not at all. The tooltip explaining why is often not announced. They now include hidden text: "not available until the placement problems are fixed".
+- On phones, "20.00 m²" wrapped onto two lines in the narrow metric boxes. Values now stay on one line, checked from 0.25 m² up to the largest possible room (10000.00 m²).
