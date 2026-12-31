@@ -253,4 +253,8 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
   - the test-control switch
 - Turning the rate limit off makes exactly its two tests fail.
 
-**Still to do (owner):** create a Gemini API key and save it as the `GEMINI_API_KEY` secret in Supabase, then deploy the function. See the README.
+**Deployed (2026-12-31):**
+- The owner saved the key as the `GEMINI_API_KEY` secret in Supabase; the assistant only saw that a secret with that name exists.
+- The rate-limit migration was applied through the Management API with a revocable token, as in D-22.
+- The function was deployed with `verify_jwt: false`, because it verifies the caller itself (`auth.getUser()` with their token). The gateway's own check would only repeat that, and it can reject the browser's CORS preflight and newer signing keys.
+- Checked live without signing in: preflight 204; no token, fake token and public key all 401; GET 405.
