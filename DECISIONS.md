@@ -152,6 +152,8 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Why not B:** generated images shown to every user would have to be cleaned of scripts first, the style would not match, and it would add per-item cost plus a dependency on an AI provider that isn't chosen until Phase 6. A fixed list means the database can reject anything else, markup included (tested).
 **Evidence:** `src/components/FurnitureSymbol.test.ts` covers name matching, initials, and that the database's allowed list equals the app's. `tests/db/rules.test.ts` covers admin-only changes and the rejection of unknown names.
 
+**Commit:** [ba91199](https://github.com/sarahs-domain/blueprint-vc/commit/ba91199)
+
 ### D-24 · 2026-12-30 · Phase 2 (catalog and projects) complete
 
 **Done when (PLAN §5):** AC-02 (server), 09, 11, 12 and 15 pass, and both role flows work.
@@ -170,10 +172,14 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 
 **Not done here:** catalog edits by one admin don't appear in another open browser until reload (no live sync); not required by the SPEC.
 
+**Commit:** [e7476c4](https://github.com/sarahs-domain/blueprint-vc/commit/e7476c4)
+
 ### D-25 · 2026-12-30 · **Owner decision:** "Test controls" stay visible on the live site
 
 **Decision:** The account menu keeps the switches that simulate a save failure or an AI failure, in live mode as well ("Test controls").
 **Why:** Graders and reviewers can trigger the error, retry and unsaved-changes states themselves, without needing a broken network. They affect only the visitor's own browser session: nothing is sent to the server, and other users aren't affected.
+
+**Commit:** [c620410](https://github.com/sarahs-domain/blueprint-vc/commit/c620410)
 
 ### D-26 · 2026-12-30 · Phase 3 (geometry engine) complete
 
@@ -190,6 +196,8 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 Removing the tolerance (EPS = 0) makes both noise tests fail, so they test what they claim.
 **Fix found:** an item with a non-finite position or size (NaN) passed every check silently, because every comparison with NaN is false. It's now flagged as out of bounds. The database already rejected such values, so this only hardens the editor against bad local state.
 **Note:** the server deliberately doesn't check overlaps or bounds: drafts with warnings can be saved (PLAN decision 7). It validates ranges and structure only.
+
+**Commit:** [c620410](https://github.com/sarahs-domain/blueprint-vc/commit/c620410)
 
 ### D-27 · 2026-12-31 · Phase 4 (room editor) complete
 
@@ -212,6 +220,8 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
 - The phone's furniture sheet wasn't a dialog for assistive technology: no dialog role, no focus move, no Escape. It now behaves like the other dialogs.
 - A dialog's delayed autofocus could pull the cursor back to the first field if you had already tapped another one. Typing into the second field immediately after opening went wrong 2 times in 30 before the fix and 0 times in 30 after.
 
+**Commit:** [c2d07b9](https://github.com/sarahs-domain/blueprint-vc/commit/c2d07b9)
+
 ### D-28 · 2026-12-31 · Phase 5 (Space Analysis) complete
 
 **Done when (PLAN §5):** AC-07 is shown in the UI, and metrics are withheld for invalid layouts.
@@ -224,6 +234,8 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
 **Fixes found:**
 - Withheld numbers showed "—", which screen readers read as "dash", or not at all. The tooltip explaining why is often not announced. They now include hidden text: "not available until the placement problems are fixed".
 - On phones, "20.00 m²" wrapped onto two lines in the narrow metric boxes. Values now stay on one line, checked from 0.25 m² up to the largest possible room (10000.00 m²).
+
+**Commit:** [b9cdd3c](https://github.com/sarahs-domain/blueprint-vc/commit/b9cdd3c)
 
 ### D-29 · 2026-12-31 · **Owner decision:** Gemini for AI recommendations; Phase 6 built
 
@@ -259,3 +271,45 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
 - The function was deployed with `verify_jwt: false`, because it verifies the caller itself (`auth.getUser()` with their token). The gateway's own check would only repeat that, and it can reject the browser's CORS preflight and newer signing keys.
 - Checked live without signing in: preflight 204; no token, fake token and public key all 401; GET 405.
 - **First real use:** one success, then a Gemini server error, then timeouts at 20 s. The request log showed every call reaching Gemini, so the model was just slow. Changes: one automatic retry on Google 5xx errors; default model switched from the "thinking" Flash alias to `gemini-flash-lite-latest`; Gemini timeout 40 s (browser 60 s); Google's short error code is now logged.
+
+**Commits:** [9814f92](https://github.com/sarahs-domain/blueprint-vc/commit/9814f92), [f097524](https://github.com/sarahs-domain/blueprint-vc/commit/f097524), [8a68642](https://github.com/sarahs-domain/blueprint-vc/commit/8a68642), [969ce6e](https://github.com/sarahs-domain/blueprint-vc/commit/969ce6e)
+
+### D-30 · 2026-12-31 · Phase 7: a committed browser suite with accessibility scans
+
+**Decision:** The browser walkthroughs used during development become a committed Playwright suite in `e2e/` (`npm run test:e2e`), run by CI on every push.
+- **What it runs:** the real app in prototype mode, so it needs no database or keys.
+- **Where:** Chromium at desktop size and at iPhone SE size (375 px).
+- **What it covers:** every user and admin flow and AC-01 to AC-16 in the UI. It also runs axe-core WCAG 2.1 A/AA scans of every screen and its key states, plus keyboard, focus-trap and phone-overflow checks.
+
+**Why:** The scratchpad scripts proved the flows worked, but they weren't in the repository, so they couldn't catch regressions or count as evidence. Prototype mode keeps the suite fast and keyless; the server rules are already covered by `npm run test:db`.
+
+**Accessibility fixes found by the scans** (all WCAG 2.5.3, "label in name": what voice-control users say must match what they see):
+- The account button showed initials but was named "Account menu". Its name now starts with the initials.
+- The zoom button showed "100%" but was named "Fit room to screen". Its name now includes the percentage.
+- The "Analyze" button was named "Space analysis". It's now named "Analyze" at every width.
+- Furniture labels shortened to fit (e.g. "Nightsta…") sat inside buttons named with the full name. Labels, initials and badges now live in a separate layer that isn't interactive.
+
+**A false alarm not "fixed":** low-contrast warnings in a dialog came from scanning mid-animation. The scan now waits for animations to finish; at rest the colours pass.
+
+**Commit:** [f8d59c8](https://github.com/sarahs-domain/blueprint-vc/commit/f8d59c8)
+
+### D-31 · 2026-12-31 · Security: release security review and a Content-Security-Policy
+
+**Decision:** Before v1.0 we reviewed security end to end and added a Content-Security-Policy. The results table is in the README.
+- **The policy:** scripts, styles and fonts load only from our own site; connections go only to our Supabase project; no plugins, no framing, no foreign forms.
+- **No `'unsafe-inline'`:** the build has no inline scripts, and React sets styles through the DOM, which the policy allows.
+
+**Why:** The other headers (HSTS, frame, nosniff, referrer, permissions) were already in place (D-16), but nothing limited what a page could load or send. A CSP is the main browser-side defence if a script injection ever slipped through, for example via a catalog name or an AI reply. Both are already shown only as text.
+
+**How we checked:**
+- **CSP:** the whole browser suite ran against the production build served with these exact headers, plus a listener for CSP violations in prototype mode and live mode (against local Supabase). There were none.
+- **Live API, signed out:** every table and function refuses.
+- **Local database audit:** RLS on every table, no grants to `anon`, a fixed `search_path` on every privileged function.
+- **Secret scan:** the whole git history for key and token patterns: none.
+- **Dependencies:** `npm audit`: 0 vulnerabilities.
+
+**Accepted:** the trigger helper `touch_updated_at` keeps Postgres's default execute grant. PostgREST never exposes trigger functions, and changing it would need a hosted migration for no real gain.
+
+**Not done:** Supabase's hosted security advisor couldn't be read, because the deployment token had been deleted as planned. It can be checked in the dashboard under Advisors.
+
+**Commit:** [02a3625](https://github.com/sarahs-domain/blueprint-vc/commit/02a3625)

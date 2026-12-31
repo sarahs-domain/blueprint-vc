@@ -15,5 +15,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "tests", "supabase/functions/recommend/prompt.ts", "supabase/functions/recommend/handler.ts", "vite.config.ts", "vitest.db.config.ts"]
+  "include": ["src", "tests", "e2e", "playwright.config.ts", "supabase/functions/recommend/prompt.ts", "supabase/functions/recommend/handler.ts", "vite.config.ts", "vitest.db.config.ts"]
 }

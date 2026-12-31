@@ -15,7 +15,8 @@ export function UserMenu() {
     <Menu
       className="w-72"
       trigger={(p) => (
-        <button {...p} type="button" aria-label="Account menu" className="flex items-center gap-2 rounded-full p-0.5 pr-0.5 transition hover:ring-4 hover:ring-mist">
+        // The label starts with the visible initials so voice control ("click D C") finds it (WCAG 2.5.3).
+        <button {...p} type="button" aria-label={`${initials(currentUser.name)}: Account menu`} className="flex items-center gap-2 rounded-full p-0.5 pr-0.5 transition hover:ring-4 hover:ring-mist">
           <span className="grid size-8 place-items-center rounded-full bg-steel text-[12px] font-semibold text-white">{initials(currentUser.name)}</span>
         </button>
       )}

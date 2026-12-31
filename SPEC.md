@@ -1,7 +1,7 @@
 # Blueprint — Product Specification
 
 **Project:** Interactive 2D interior space planner  
-**Authors:** Sarah Abu Salah, Rahaf Tannous  
+**Authors:** Sarah Abusalah, Rahaf Tannous  
 **Course:** Vibe Coding — Information Systems  
 **Scope:** MVP (minimum viable product)
 

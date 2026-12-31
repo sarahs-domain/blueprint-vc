@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent 
 import type { Furniture, Opening, PlacedItem, Wall } from "../../types";
 import { doorClearance, footprint, nearestWall, roundMm, snapTo, wallLength, type LayoutAnalysis } from "../../lib/geometry";
 import { LIMITS } from "../../lib/validation";
-import { FurnitureSymbol, resolveSymbol } from "../../components/FurnitureSymbol";
+import { FurnitureSymbol, SymbolInitials, resolveSymbol } from "../../components/FurnitureSymbol";
 
 export interface View {
   zoom: number;
@@ -244,6 +244,23 @@ export function EditorCanvas({
   // While an item is being dragged, hold back its warning styling until it's dropped.
   const quiet = (id: string) => (dragging?.kind === "move" || dragging?.kind === "resize") && dragging.id === id;
 
+  /** Screen geometry and state of one placed item, shared by the button layer and the label layer. */
+  const itemLayout = (it: PlacedItem) => {
+    const r = footprint(it);
+    const f = furnitureById.get(it.furnitureId);
+    const fx = X(r.x);
+    const fy = Y(r.y);
+    const fw = r.w * ppm;
+    const fh = r.h * ppm;
+    const bad = !quiet(it.id) && (analysis.overlapIds.has(it.id) || analysis.outOfBoundsIds.has(it.id));
+    const blocking = !bad && !quiet(it.id) && analysis.blockingItemIds.has(it.id);
+    const label = labels.get(it.id) ?? f?.name ?? "Item";
+    const maxChars = Math.floor((fw - 8) / 6.4);
+    const showLabel = fw >= 54 && fh >= 24 && maxChars >= 4;
+    const text = label.length > maxChars ? `${label.slice(0, Math.max(1, maxChars - 1))}…` : label;
+    return { r, f, fx, fy, fw, fh, cxp: fx + fw / 2, cyp: fy + fh / 2, bad, blocking, label, showLabel, text };
+  };
+
   /** Wall band rectangle (px) occupied by an opening. */
   const bandRect = (o: Opening) => {
     const a = o.offset * ppm;
@@ -338,7 +355,7 @@ export function EditorCanvas({
           <>
             {/* Floor + grid */}
             <g pointerEvents="none">
-              <rect x={tx} y={ty} width={roomPxW} height={roomPxH} fill="#fff" filter={`url(#${uid}-shadow)`} />
+              <rect data-room x={tx} y={ty} width={roomPxW} height={roomPxH} fill="#fff" filter={`url(#${uid}-shadow)`} />
               <rect x={tx} y={ty} width={roomPxW} height={roomPxH} fill={`url(#${uid}-minor)`} />
               <rect x={tx} y={ty} width={roomPxW} height={roomPxH} fill={`url(#${uid}-major)`} />
             </g>
@@ -478,23 +495,10 @@ export function EditorCanvas({
               );
             })}
 
-            {/* Furniture */}
+            {/* Furniture: each item is one focusable button holding only shapes. */}
             {items.map((it) => {
-              const r = footprint(it);
-              const f = furnitureById.get(it.furnitureId);
-              const fx = X(r.x);
-              const fy = Y(r.y);
-              const fw = r.w * ppm;
-              const fh = r.h * ppm;
-              const cxp = fx + fw / 2;
-              const cyp = fy + fh / 2;
-              const bad = !quiet(it.id) && (analysis.overlapIds.has(it.id) || analysis.outOfBoundsIds.has(it.id));
-              const blocking = !bad && !quiet(it.id) && analysis.blockingItemIds.has(it.id);
+              const { r, f, fx, fy, fw, fh, cxp, cyp, bad, blocking, label } = itemLayout(it);
               const isSel = it.id === selectedId;
-              const label = labels.get(it.id) ?? f?.name ?? "Item";
-              const maxChars = Math.floor((fw - 8) / 6.4);
-              const showLabel = fw >= 54 && fh >= 24 && maxChars >= 4;
-              const text = label.length > maxChars ? `${label.slice(0, Math.max(1, maxChars - 1))}…` : label;
               return (
                 <g
                   key={it.id}
@@ -515,7 +519,6 @@ export function EditorCanvas({
                   <g transform={`rotate(${it.rotation} ${cxp} ${cyp})`} color={bad ? C.danger : isSel ? C.navy : C.steel}>
                     <FurnitureSymbol
                       kind={resolveSymbol(f)}
-                      label={showLabel ? undefined : f?.name}
                       x={cxp - (it.width * ppm) / 2}
                       y={cyp - (it.length * ppm) / 2}
                       width={it.width * ppm}
@@ -525,37 +528,52 @@ export function EditorCanvas({
                   </g>
                   {bad && <rect x={fx} y={fy} width={fw} height={fh} fill={`url(#${uid}-danger)`} stroke={C.danger} strokeWidth={1.5} strokeDasharray="5 3" />}
                   {blocking && <rect x={fx} y={fy} width={fw} height={fh} fill="none" stroke={C.amber} strokeWidth={1.5} strokeDasharray="2 3" />}
-                  {showLabel && (
-                    <text
-                      x={cxp}
-                      y={cyp + 4}
-                      textAnchor="middle"
-                      fontSize={11}
-                      fontWeight={600}
-                      fill={bad ? C.danger : C.navy}
-                      stroke="#fff"
-                      strokeWidth={3.5}
-                      paintOrder="stroke"
-                      pointerEvents="none"
-                    >
-                      {text}
-                    </text>
-                  )}
-                  {bad && (
-                    <g transform={`translate(${fx + fw - 10} ${fy + 10})`} pointerEvents="none">
-                      <path d="M0 -7 L7.5 6 L-7.5 6 Z" fill={C.danger} stroke="#fff" strokeWidth={1.5} strokeLinejoin="round" />
-                      <text y={4.5} textAnchor="middle" fontSize={9} fontWeight={800} fill="#fff">!</text>
-                    </g>
-                  )}
-                  {blocking && (
-                    <g transform={`translate(${fx + fw - 10} ${fy + 10})`} pointerEvents="none">
-                      <circle r={6.5} fill={C.amber} stroke="#fff" strokeWidth={1.5} />
-                      <text y={3.2} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#fff">i</text>
-                    </g>
-                  )}
                 </g>
               );
             })}
+
+            {/* Furniture labels and badges, drawn in their own layer: a label may be shortened to fit, and
+                text inside the buttons would then not match their full spoken names (WCAG 2.5.3). */}
+            <g aria-hidden pointerEvents="none">
+              {items.map((it) => {
+                const { f, fx, fy, fw, fh, cxp, cyp, bad, blocking, showLabel, text } = itemLayout(it);
+                const isSel = it.id === selectedId;
+                const kind = resolveSymbol(f);
+                return (
+                  <g key={it.id}>
+                    {showLabel ? (
+                      <text
+                        x={cxp}
+                        y={cyp + 4}
+                        textAnchor="middle"
+                        fontSize={11}
+                        fontWeight={600}
+                        fill={bad ? C.danger : C.navy}
+                        stroke="#fff"
+                        strokeWidth={3.5}
+                        paintOrder="stroke"
+                      >
+                        {text}
+                      </text>
+                    ) : kind === "generic" && f?.name ? (
+                      <SymbolInitials name={f.name} x={fx} y={fy} width={fw} height={fh} color={bad ? C.danger : isSel ? C.navy : C.steel} />
+                    ) : null}
+                    {bad && (
+                      <g transform={`translate(${fx + fw - 10} ${fy + 10})`}>
+                        <path d="M0 -7 L7.5 6 L-7.5 6 Z" fill={C.danger} stroke="#fff" strokeWidth={1.5} strokeLinejoin="round" />
+                        <text y={4.5} textAnchor="middle" fontSize={9} fontWeight={800} fill="#fff">!</text>
+                      </g>
+                    )}
+                    {blocking && (
+                      <g transform={`translate(${fx + fw - 10} ${fy + 10})`}>
+                        <circle r={6.5} fill={C.amber} stroke="#fff" strokeWidth={1.5} />
+                        <text y={3.2} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#fff">i</text>
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
 
             {/* Selection overlays */}
             {selectedItem && (
