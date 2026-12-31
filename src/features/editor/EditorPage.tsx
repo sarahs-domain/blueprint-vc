@@ -421,9 +421,10 @@ function Editor({ project }: { project: Project }) {
         right={
           <>
             <IssuesChip issues={issues} onSelect={(id) => setSelectedId(id)} />
-            <Button variant="secondary" size="sm" onClick={goAnalyze} disabled={saving} className="h-9" aria-label="Space analysis">
+            <Button variant="secondary" size="sm" onClick={goAnalyze} disabled={saving} className="h-9" title="Space analysis">
               <ChartPie className="size-4" aria-hidden />
-              <span className="hidden md:inline">Analyze</span>
+              {/* Visible from md up; screen-reader-only below, so the name always matches the visible word. */}
+              <span className="sr-only md:not-sr-only">Analyze</span>
             </Button>
             <Button variant="primary" size="sm" onClick={() => void save()} loading={saving} className="h-9" title="Save (Ctrl+S)">
               {!saving && <Save className="size-4" aria-hidden />}
@@ -532,7 +533,7 @@ function Editor({ project }: { project: Project }) {
               <IconButton label="Zoom in" onClick={() => zoomBy(1.25)} disabled={view.zoom >= 5.9}>
                 <ZoomIn className="size-[18px]" />
               </IconButton>
-              <button type="button" onClick={fit} title="Fit room to screen" aria-label="Fit room to screen" className="h-7 w-9 rounded-md text-[11px] font-semibold text-navy hover:bg-mist/60 tnum">
+              <button type="button" onClick={fit} title="Fit room to screen" aria-label={`${Math.round(view.zoom * 100)}% zoom: fit room to screen`} className="h-7 w-9 rounded-md text-[11px] font-semibold text-navy hover:bg-mist/60 tnum">
                 {Math.round(view.zoom * 100)}%
               </button>
               <IconButton label="Zoom out" onClick={() => zoomBy(1 / 1.25)} disabled={view.zoom <= 0.26}>
@@ -593,7 +594,7 @@ function Editor({ project }: { project: Project }) {
                   <IconButton label="Zoom out" onClick={() => zoomBy(1 / 1.25)} disabled={view.zoom <= 0.26}>
                     <ZoomOut className="size-[18px]" />
                   </IconButton>
-                  <button type="button" onClick={fit} title="Fit room to screen" className="h-9 min-w-14 rounded-lg px-1.5 text-[12.5px] font-semibold text-navy hover:bg-mist/60 tnum">
+                  <button type="button" onClick={fit} title="Fit room to screen" aria-label={`${Math.round(view.zoom * 100)}% zoom: fit room to screen`} className="h-9 min-w-14 rounded-lg px-1.5 text-[12.5px] font-semibold text-navy hover:bg-mist/60 tnum">
                     {Math.round(view.zoom * 100)}%
                   </button>
                   <IconButton label="Zoom in" onClick={() => zoomBy(1.25)} disabled={view.zoom >= 5.9}>

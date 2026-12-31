@@ -409,27 +409,38 @@ export function FurnitureSymbol({
       </g>
     </svg>
   );
-  const text = kind === "generic" && label ? initials(label) : "";
-  if (!text) return shape;
-  // Drawn outside the stretched viewBox so the letters keep their proportions.
-  const fontSize = Math.min(width, height) * (text.length > 1 ? 0.28 : 0.34);
+  if (kind !== "generic" || !label) return shape;
   return (
     <g aria-hidden>
       {shape}
-      <text
-        x={x + width / 2}
-        y={y + height / 2}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={fontSize}
-        fontWeight={600}
-        fill={stroke}
-        fillOpacity={0.6}
-        style={{ letterSpacing: "0.02em", userSelect: "none" }}
-      >
-        {text}
-      </text>
+      <SymbolInitials name={label} x={x} y={y} width={width} height={height} color={stroke} />
     </g>
+  );
+}
+
+/**
+ * The initials drawn on a plain "generic" box. Drawn outside the stretched viewBox so the letters keep
+ * their proportions. The editor draws these in a separate, non-interactive layer.
+ */
+export function SymbolInitials({ name, x, y, width, height, color }: { name: string; x: number; y: number; width: number; height: number; color: string }) {
+  const text = initials(name);
+  if (!text) return null;
+  const fontSize = Math.min(width, height) * (text.length > 1 ? 0.28 : 0.34);
+  return (
+    <text
+      aria-hidden
+      x={x + width / 2}
+      y={y + height / 2}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={fontSize}
+      fontWeight={600}
+      fill={color}
+      fillOpacity={0.6}
+      style={{ letterSpacing: "0.02em", userSelect: "none" }}
+    >
+      {text}
+    </text>
   );
 }
 
