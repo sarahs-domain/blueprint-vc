@@ -224,3 +224,33 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
 **Fixes found:**
 - Withheld numbers showed "—", which screen readers read as "dash", or not at all. The tooltip explaining why is often not announced. They now include hidden text: "not available until the placement problems are fixed".
 - On phones, "20.00 m²" wrapped onto two lines in the narrow metric boxes. Values now stay on one line, checked from 0.25 m² up to the largest possible room (10000.00 m²).
+
+### D-29 · 2026-12-31 · **Owner decision:** Gemini for AI recommendations; Phase 6 built
+
+**Decision:** The owner chose Google Gemini over Anthropic Claude. The free tier covers a course project with no card; the trade-off, that free-tier requests may be used by Google, is acceptable because only room measurements are sent. The model defaults to the `gemini-flash-latest` alias and can be changed with the `GEMINI_MODEL` secret without a code change.
+
+**Design:**
+- **Edge Function `recommend`:** it signs the caller in, then loads the project through a client that carries the caller's token. Row-level security therefore decides ownership exactly as it does everywhere else, and another person's project reads as "not found". The prompt is built on the server from the saved layout, so the browser sends only a project id.
+- **Shared rules:** the function reuses `src/lib/geometry.ts`, so the AI sees the same overlaps, metrics and door-swing results as the editor.
+- **Rate limit:** `claim_ai_request()` allows one request every 20 seconds and 10 per hour per user. It's checked after ownership and locked per user, so parallel requests can't slip through. Users can't read or reset it directly.
+- **Untrusted text:** catalog names are cleaned and sent inside JSON marked as data. The reply must match a JSON schema. At most 5 suggestions are kept, trimmed in length and shown as plain text.
+- **Errors:** every failure (no key, Gemini rate limit, bad key, timeout after 20 s, network, unusable reply) returns a sentence a person can act on, plus Retry. The key goes in a header, never in the URL or the logs.
+
+**Evidence:**
+- 11 unit tests (prompt contents and privacy, reply checks).
+- 20 database tests running the function's handler against a real local Supabase with a fake Gemini:
+  - AC-13 success
+  - no personal data sent
+  - key placement
+  - signed-out, other user's project, malformed requests
+  - both rate limits
+  - eight failure modes for AC-14
+- The function was also run under Deno against the local database: success, rate limit, signed out.
+- 12 browser checks of the live-mode page:
+  - success, loading, markup shown as text
+  - server messages, timeout and Retry, offline
+  - the analysis stays usable
+  - the test-control switch
+- Turning the rate limit off makes exactly its two tests fail.
+
+**Still to do (owner):** create a Gemini API key and save it as the `GEMINI_API_KEY` secret in Supabase, then deploy the function. See the README.

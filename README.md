@@ -27,7 +27,7 @@ Then open http://localhost:5173.
 
 Any password with 8+ characters works. You can also register a new account.
 
-The account menu (top-right avatar) has **Prototype controls** to simulate save failures and AI failures, and to reset the demo data.
+The account menu (top-right avatar) has **Prototype controls** to simulate save failures and AI failures, and to reset the demo data. On the live site the same switches are called **Test controls** (DECISIONS D-25); they affect only your own browser tab until you reload.
 
 ### Scripts
 
@@ -59,7 +59,24 @@ Copy `.env.example` to `.env.local` (git-ignored) and fill in:
 | `VITE_SUPABASE_URL` | Supabase → Project Settings → API | No, it's public |
 | `VITE_SUPABASE_ANON_KEY` | Supabase → Project Settings → API → anon / public key | No: row-level security decides what it can do |
 
-The service-role key and the AI provider key never go in `.env` files or the browser. They're stored as Supabase Edge Function secrets in Phase 6.
+The service-role key and the Gemini key never go in `.env` files or the browser.
+
+### AI recommendations (Gemini)
+
+The `recommend` Edge Function (`supabase/functions/recommend/`) answers the analysis page's "Get recommendations".
+
+- **Checks:** it signs the caller in, loads the project with their own permissions (so only the owner can ask), and applies a rate limit of one request every 20 seconds and 10 an hour per user, stored in the database.
+- **What Gemini gets:** room and furniture measurements, the computed metrics and the detected issues. Never names, emails or the project name.
+- **The reply:** it's checked (at most 5 short suggestions) and shown as plain text.
+
+Set it up once in the Supabase dashboard, under **Edge Functions → Secrets**:
+
+| Secret | Value |
+| --- | --- |
+| `GEMINI_API_KEY` | A key from Google AI Studio (aistudio.google.com → Get API key). Required. |
+| `GEMINI_MODEL` | Optional. Defaults to `gemini-flash-latest`. |
+
+The tests use a fake Gemini, so they need no key: `npm test` covers the prompt and reply checks, and `npm run test:db` covers the function against a local database.
 
 ### Local Supabase (optional, needs Docker)
 

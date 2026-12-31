@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "lint": "oxlint --deny-warnings src tests",
+    "lint": "oxlint --deny-warnings src tests supabase/functions",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:db": "bash scripts/test-db.sh"
   },
