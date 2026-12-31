@@ -237,6 +237,10 @@ function useMockStore() {
     setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
       setState((s) => ({ ...s, settings: { ...s.settings, [key]: value } }));
     },
+    /** The prototype simulates recommendations in the page itself; there's no server to ask. */
+    async getRecommendations(_projectId: string): Promise<{ title: string; body: string }[]> {
+      throw new Error("Recommendations come from the server only in live mode.");
+    },
     resetDemo() {
       setState((s) => freshState(s.sessionUserId && seedUsers.some((u) => u.id === s.sessionUserId) ? s.sessionUserId : null));
     },

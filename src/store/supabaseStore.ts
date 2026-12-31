@@ -247,6 +247,15 @@ export function useSupabaseStore(): Store {
     setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
       setSettings((s) => ({ ...s, [key]: value }));
     },
+    /** AI recommendations from the `recommend` Edge Function (Gemini on the server). */
+    async getRecommendations(projectId: string): Promise<{ title: string; body: string }[]> {
+      const { data, error } = await sb.functions.invoke("recommend", { body: { projectId }, timeout: 30_000 });
+      if (!error) return (data as { recommendations: { title: string; body: string }[] }).recommendations;
+      // Our function answers errors as { error: "message written for people" }.
+      const ctx = (error as { context?: Response }).context;
+      const message = ctx && typeof ctx.json === "function" ? ((await ctx.json().catch(() => null)) as { error?: string } | null)?.error : undefined;
+      throw new Error(message ?? "Couldn't reach the recommendation service. Try again.");
+    },
     resetDemo() {
       /* Only the prototype has demo data to reset. */
     },

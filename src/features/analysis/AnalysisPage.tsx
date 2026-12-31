@@ -18,11 +18,12 @@ type AiState =
   | { status: "empty" }
   | { status: "error"; message: string };
 
-const COOLDOWN = 10;
+/** Matches the server's limit (one request every 20 seconds) in live mode. */
+const COOLDOWN = { mock: 10, live: 20 } as const;
 
 export default function AnalysisPage() {
   const { projectId } = useParams();
-  const { getProject, furnitureById, settings } = useStore();
+  const { getProject, furnitureById, settings, mode, getRecommendations } = useStore();
   const project = getProject(projectId ?? "");
   const [ai, setAi] = useState<AiState>({ status: "idle" });
   const [cooldown, setCooldown] = useState(0);
@@ -52,13 +53,25 @@ export default function AnalysisPage() {
 
   const requestAi = async () => {
     setAi({ status: "loading" });
-    setCooldown(COOLDOWN);
-    await new Promise((r) => setTimeout(r, 1400));
+    setCooldown(COOLDOWN[mode]);
+    // "Simulate AI failures" (test controls) shows the error state without calling the service.
     if (settings.failAi) {
+      await new Promise((r) => setTimeout(r, 900));
       setAi({ status: "error", message: "The recommendation service didn't respond in time." });
       return;
     }
-    const recs = mockRecommendations(room, project.items, a, issues, labels, furnitureById, project.openings, doorLabels);
+    let recs: Recommendation[];
+    if (mode === "live") {
+      try {
+        recs = await getRecommendations(project.id);
+      } catch (e) {
+        setAi({ status: "error", message: (e as Error).message });
+        return;
+      }
+    } else {
+      await new Promise((r) => setTimeout(r, 1400));
+      recs = mockRecommendations(room, project.items, a, issues, labels, furnitureById, project.openings, doorLabels);
+    }
     setAi(project.items.length === 0 || recs.length === 0 ? { status: "empty" } : { status: "success", recs, at: new Date().toISOString() });
   };
 
@@ -126,7 +139,7 @@ export default function AnalysisPage() {
 
         <div className="mt-5 grid gap-5 lg:grid-cols-12">
           <Card className="lg:col-span-7" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-steel" aria-hidden /> Recommendations</span>}>
-            <AiPanel state={ai} onRequest={requestAi} cooldown={cooldown} />
+            <AiPanel state={ai} onRequest={requestAi} cooldown={cooldown} live={mode === "live"} />
           </Card>
 
           <Card className="lg:col-span-5" title="Your layout">
@@ -269,7 +282,7 @@ function Donut({ percent }: { percent: number | null }) {
   );
 }
 
-function AiPanel({ state, onRequest, cooldown }: { state: AiState; onRequest: () => void; cooldown: number }) {
+function AiPanel({ state, onRequest, cooldown, live }: { state: AiState; onRequest: () => void; cooldown: number; live: boolean }) {
   const requestButton = (label: string, icon = <Sparkles className="size-4" aria-hidden />) => (
     <Button variant="primary" onClick={onRequest} disabled={cooldown > 0 && state.status !== "error"}>
       {icon} {cooldown > 0 && state.status !== "error" ? `${label} (${cooldown}s)` : label}
@@ -347,7 +360,9 @@ function AiPanel({ state, onRequest, cooldown }: { state: AiState; onRequest: ()
       )}
 
       <p className="mt-4 border-t border-line pt-3 text-[11.5px] text-muted">
-        Prototype: these suggestions are simulated. The real AI service is connected in Phase 6.
+        {live
+          ? "Suggestions are written by Google Gemini from your room's measurements only (no names or account details) and can be wrong. They never change your layout."
+          : "Prototype: these suggestions are simulated from your layout, without an AI service."}
       </p>
     </div>
   );

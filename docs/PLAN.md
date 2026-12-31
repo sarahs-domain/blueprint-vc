@@ -8,7 +8,7 @@ Status: **approved; implementation starts with the Frontend Prototype phase once
 - **Backend:** Supabase — Postgres, Auth, Row Level Security, transactional RPCs, Edge Functions.
 - **Hosting:** Vercel (or Netlify). No deployment freeze rules known yet; confirm with the course.
 - **Tests:** Vitest (geometry, components), Playwright (e2e), RLS/authorization tests against local Supabase. Single command: `npm test`.
-- **AI provider:** to be decided at Phase 6 (Anthropic or Gemini). Key lives only in Edge Function environment variables. Tests use a mock.
+- **AI provider:** Google Gemini, chosen by the owner at Phase 6 (DECISIONS D-29). Key lives only in Edge Function secrets. Tests use a fake.
 
 Alternatives considered and not chosen: Next.js + Postgres + Auth.js (more hand-rolled security), Express + React + Postgres (most work), Firebase (weaker relational integrity).
 
