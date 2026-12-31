@@ -74,7 +74,7 @@ Set it up once in the Supabase dashboard, under **Edge Functions → Secrets**:
 | Secret | Value |
 | --- | --- |
 | `GEMINI_API_KEY` | A key from Google AI Studio (aistudio.google.com → Get API key). Required. |
-| `GEMINI_MODEL` | Optional. Defaults to `gemini-flash-latest`. |
+| `GEMINI_MODEL` | Optional. Defaults to `gemini-flash-lite-latest`. |
 
 Deploy or update it with `npx supabase functions deploy recommend --no-verify-jwt` (the function checks sign-in itself). The tests use a fake Gemini, so they need no key: `npm test` covers the prompt and reply checks, and `npm run test:db` covers the function against a local database.
 

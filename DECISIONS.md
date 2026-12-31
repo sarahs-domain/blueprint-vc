@@ -227,7 +227,7 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
 
 ### D-29 · 2026-12-31 · **Owner decision:** Gemini for AI recommendations; Phase 6 built
 
-**Decision:** The owner chose Google Gemini over Anthropic Claude. The free tier covers a course project with no card; the trade-off, that free-tier requests may be used by Google, is acceptable because only room measurements are sent. The model defaults to the `gemini-flash-latest` alias and can be changed with the `GEMINI_MODEL` secret without a code change.
+**Decision:** The owner chose Google Gemini over Anthropic Claude. The free tier covers a course project with no card; the trade-off, that free-tier requests may be used by Google, is acceptable because only room measurements are sent. The model defaults to the `gemini-flash-lite-latest` alias and can be changed with the `GEMINI_MODEL` secret without a code change.
 
 **Design:**
 - **Edge Function `recommend`:** it signs the caller in, then loads the project through a client that carries the caller's token. Row-level security therefore decides ownership exactly as it does everywhere else, and another person's project reads as "not found". The prompt is built on the server from the saved layout, so the browser sends only a project id.
@@ -258,3 +258,4 @@ The existing 42-step walkthrough still passes. These walkthroughs become the com
 - The rate-limit migration was applied through the Management API with a revocable token, as in D-22.
 - The function was deployed with `verify_jwt: false`, because it verifies the caller itself (`auth.getUser()` with their token). The gateway's own check would only repeat that, and it can reject the browser's CORS preflight and newer signing keys.
 - Checked live without signing in: preflight 204; no token, fake token and public key all 401; GET 405.
+- **First real use:** one success, then a Gemini server error, then timeouts at 20 s. The request log showed every call reaching Gemini, so the model was just slow. Changes: one automatic retry on Google 5xx errors; default model switched from the "thinking" Flash alias to `gemini-flash-lite-latest`; Gemini timeout 40 s (browser 60 s); Google's short error code is now logged.
