@@ -51,7 +51,7 @@ We didn't accept generated code on trust:
   - restoring the old dialog code.
 - **Manual testing:** we tested every feature by hand. As users, we made rooms and placed items out of bounds to check the live warnings. As admins, we added new furniture to the catalog. Along the way we caught bugs, such as dialogs moving the cursor in a way that got in the way of normal typing.
 - **Security review:** see the README. It covers row-level security probes against the live API, a secret scan of the whole git history, `npm audit`, the Content-Security-Policy and the Supabase settings.
-- **Reading the code:** SPEC §13 requires both of us to understand the whole codebase. _(Describe how you reviewed it before signing below.)_
+- **Reading the code:** SPEC §13 requires both of us to understand the whole codebase. Each of us read and reviewed the pull requests for our own area, and we walked through each other's code together.
 
 ## 5. Known limitations
 
@@ -78,4 +78,4 @@ We, the authors, declare that:
 | Name | Date |
 | --- | --- |
 | Sarah Abusalah | 2026-12-31 |
-| Rahaf Tanoos | 2026-12-31 |
+| Rahaf Tannous | 2026-12-31 |

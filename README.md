@@ -1,6 +1,6 @@
 # Blueprint
 
-**Interactive 2D interior space planner.** Final project for the Vibe Coding course (Information Systems), by Sarah Abu Salah and Rahaf Tannous.
+**Interactive 2D interior space planner.** Final project for the Vibe Coding course (Information Systems), by Sarah Abusalah and Rahaf Tannous.
 
 **Live:** https://blueprint-vc-liart.vercel.app
 
@@ -276,5 +276,5 @@ Per SPEC §13, both of us are responsible for understanding the whole codebase.
 | Area | Owner |
 | --- | --- |
 | Interface, room workspace and editing tools (Student A) | Rahaf Tannous |
-| Database, authentication, authorization, catalog administration, AI integration (Student B) | Sarah Abu Salah |
-| Specification, testing, security, documentation, reviewing AI-generated code | Sarah Abu Salah and Rahaf Tannous |
+| Database, authentication, authorization, catalog administration, AI integration (Student B) | Sarah Abusalah |
+| Specification, testing, security, documentation, reviewing AI-generated code | Sarah Abusalah and Rahaf Tannous |
