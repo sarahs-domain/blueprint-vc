@@ -8,7 +8,7 @@ How AI was used to build Blueprint, and inside it. Required by SPEC §14.
 | --- | --- |
 | **Claude Code** (Anthropic), an AI coding assistant | Proposing the stack and phase plan; writing most of the application code, database migrations, tests and documentation drafts; running tests and browser checks; preparing commits and pull requests. It worked on a branch; every change reached `main` through a pull request that a team member reviewed and merged. |
 | **Google Gemini API** | A feature of the app, not a development tool: it writes the layout suggestions on the analysis page (DECISIONS D-29). |
-| _Others, if any_ | _Add any other AI tools the team used (for example for the specification or the wireframes), and what for._ |
+| **ChatGPT** (OpenAI) | Helping us turn our requirements into a clear, well-structured specification (`SPEC.md`), which Claude Code then based its work on. |
 
 ## 2. AI-generated portions
 
@@ -21,7 +21,7 @@ Most of the code in this repository was first written by the AI assistant from o
 - **Tests**: unit tests, database tests, and the Playwright browser and accessibility suite.
 - **Documentation drafts**: README, PLAN, most DECISIONS entries, and this file's first draft.
 
-The **specification** (`SPEC.md`), the **wireframes** and the **reference images** are the team's own. Changes to the specification were made only after we approved them, and they're marked with dates.
+The **requirements** in the specification are the team's own; ChatGPT helped us write them up as `SPEC.md`. The **wireframes** and **reference images** are also the team's own. Changes to the specification were made only after we approved them, and they're marked with dates.
 
 ## 3. Human changes and decisions
 
@@ -49,7 +49,7 @@ We didn't accept generated code on trust:
   - setting the geometry tolerance to zero;
   - turning off the AI rate limit;
   - restoring the old dialog code.
-- **Manual testing:** we used the live site ourselves and reported what didn't work; section 3 lists examples. _(Add what else you tested by hand.)_
+- **Manual testing:** we tested every feature by hand. As users, we made rooms and placed items out of bounds to check the live warnings. As admins, we added new furniture to the catalog. Along the way we caught bugs, such as dialogs moving the cursor in a way that got in the way of normal typing.
 - **Security review:** see the README. It covers row-level security probes against the live API, a secret scan of the whole git history, `npm audit`, the Content-Security-Policy and the Supabase settings.
 - **Reading the code:** SPEC §13 requires both of us to understand the whole codebase. _(Describe how you reviewed it before signing below.)_
 
@@ -77,5 +77,5 @@ We, the authors, declare that:
 
 | Name | Date |
 | --- | --- |
-| Sarah Abu Salah | _to sign_ |
-| Rahaf Tannous | _to sign_ |
+| Sarah Abusalah | 2026-12-31 |
+| Rahaf Tanoos | 2026-12-31 |

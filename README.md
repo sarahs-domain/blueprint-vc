@@ -275,6 +275,6 @@ Per SPEC §13, both of us are responsible for understanding the whole codebase.
 
 | Area | Owner |
 | --- | --- |
-| Interface, room workspace and editing tools (Student A) | _to fill in_ |
-| Database, authentication, authorization, catalog administration, AI integration (Student B) | _to fill in_ |
+| Interface, room workspace and editing tools (Student A) | Rahaf Tannous |
+| Database, authentication, authorization, catalog administration, AI integration (Student B) | Sarah Abu Salah |
 | Specification, testing, security, documentation, reviewing AI-generated code | Sarah Abu Salah and Rahaf Tannous |
