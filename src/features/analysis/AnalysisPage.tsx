@@ -217,10 +217,21 @@ function Note({ issue, to }: { issue: Issue; to: string }) {
 
 function Metric({ label, value }: { label: string; value: string | null }) {
   return (
-    <div className="rounded-lg bg-paper px-3 py-2.5 ring-1 ring-line">
+    <div className="min-w-0 rounded-lg bg-paper px-2.5 py-2.5 ring-1 ring-line sm:px-3">
       <dt className="text-[11.5px] text-muted">{label}</dt>
-      <dd className={cx("mt-0.5 text-[16px] font-semibold tnum", value === null ? "text-bluegray" : "text-navy")} title={value === null ? "Shown once the placement is fixed" : undefined}>
-        {value ?? "—"}
+      <dd
+        className={cx(
+          "mt-0.5 font-semibold whitespace-nowrap tnum",
+          // Keep "20.00 m²" on one line in the narrow phone boxes; very large rooms step down once more.
+          value && value.length > 9 ? "text-[13px] sm:text-[15px]" : "text-[15px] sm:text-[16px]",
+          value === null ? "text-bluegray" : "text-navy",
+        )} title={value === null ? "Shown once the placement is fixed" : undefined}>
+        {value ?? (
+          <>
+            <span aria-hidden>—</span>
+            <span className="sr-only">not available until the placement problems are fixed</span>
+          </>
+        )}
       </dd>
     </div>
   );

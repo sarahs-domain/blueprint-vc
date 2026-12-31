@@ -151,3 +151,76 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 **Decision:** A, approved by the owner and added to SPEC FR-05 and §6. The set grew from 17 to 32 drawings, adding bathroom, kitchen, laundry, a crib, bench/ottoman, piano and rug. `furniture.symbol` is null for automatic, or a name the database checks against the fixed list. Unmatched names show an outlined box with initials instead of the X, which on plans reads as "void".
 **Why not B:** generated images shown to every user would have to be cleaned of scripts first, the style would not match, and it would add per-item cost plus a dependency on an AI provider that isn't chosen until Phase 6. A fixed list means the database can reject anything else, markup included (tested).
 **Evidence:** `src/components/FurnitureSymbol.test.ts` covers name matching, initials, and that the database's allowed list equals the app's. `tests/db/rules.test.ts` covers admin-only changes and the rejection of unknown names.
+
+### D-24 · 2026-12-30 · Phase 2 (catalog and projects) complete
+
+**Done when (PLAN §5):** AC-02 (server), 09, 11, 12 and 15 pass, and both role flows work.
+**Evidence:**
+- `npm run test:db`: 19 tests on a real database, including AC-02, 09, 11, 12 and 15 on the server.
+- Browser walkthroughs against a real database:
+  - User flow, 23 steps: register, create, save, reload, duplicate, delete, privacy between users.
+  - Admin flow, 24 steps: add, rename and deactivate categories, including duplicate and blank names; add, edit, search, retire and reactivate items, including size limits. Also: a deactivated category's items leave the user's catalog but stay in saved layouts, which still save; and the "In layouts" count.
+- The live site is connected to the hosted database, and the owner's admin account is in use.
+
+**Fixes found on the way:**
+- Dialogs moved the cursor back to the first field on every keystroke (found by the owner).
+- "Add category" and rename could be sent twice by a double-click or Enter, and the second request answered "already exists".
+- The category on/off button had no error message.
+- "Duplicate" could make two copies on a fast double-click.
+
+**Not done here:** catalog edits by one admin don't appear in another open browser until reload (no live sync); not required by the SPEC.
+
+### D-25 · 2026-12-30 · **Owner decision:** "Test controls" stay visible on the live site
+
+**Decision:** The account menu keeps the switches that simulate a save failure or an AI failure, in live mode as well ("Test controls").
+**Why:** Graders and reviewers can trigger the error, retry and unsaved-changes states themselves, without needing a broken network. They affect only the visitor's own browser session: nothing is sent to the server, and other users aren't affected.
+
+### D-26 · 2026-12-30 · Phase 3 (geometry engine) complete
+
+**Done when (PLAN §5):** AC-03 to AC-07 pass as unit tests, including tolerance and rotation.
+**Evidence:** `src/lib/geometry.test.ts` (the ACs) and `src/lib/geometry.edge.test.ts`, 26 edge cases:
+- Floating-point noise at a shared edge or a wall: `0.1 + 0.2`, and `0.1 + 1.1` in a 1.2 m room.
+- A 1 mm overlap is still caught, at the storage precision.
+- Corner contact, containment, identical footprints, three-way overlaps.
+- Each of the four walls, touching versus crossing by 1 cm.
+- All four rotations, with the top-left anchor fixed.
+- Rotation creating or clearing an overlap or an out-of-bounds warning.
+- Empty and full rooms, fractional room sizes.
+
+Removing the tolerance (EPS = 0) makes both noise tests fail, so they test what they claim.
+**Fix found:** an item with a non-finite position or size (NaN) passed every check silently, because every comparison with NaN is false. It's now flagged as out of bounds. The database already rejected such values, so this only hardens the editor against bad local state.
+**Note:** the server deliberately doesn't check overlaps or bounds: drafts with warnings can be saved (PLAN decision 7). It validates ranges and structure only.
+
+### D-27 · 2026-12-31 · Phase 4 (room editor) complete
+
+**Done when (PLAN §5):** AC-01, 06 and 08 pass, and the editor works on desktop and at 375 px.
+**Evidence (browser walkthrough, 28 steps, desktop and a 375 px touch phone, run three times in a row):**
+- AC-01: a 4 × 5 m room is drawn at exactly 4:5, with 20.00 m² shown.
+- AC-06: rotation swaps the on-plan size, in the panel and in the canvas's screen-reader label, and creates the expected overlap warning.
+- AC-08: save, then reload, gives back the identical layout.
+- Overlaps are drawn with a hatch pattern and explained in words, not shown by color alone.
+- Undo and redo with the keyboard; Shift+arrow moves the focused item 10 cm.
+- Unsaved changes: leaving inside the app asks first, and "Stay" keeps you in the editor. Closing or reloading the tab warns too.
+- Phone: no sideways scrolling; the furniture sheet opens, closes with Escape and places items; finger drag moves items; rotate and save work; toolbar buttons are at least 32 px.
+
+The existing 42-step walkthrough still passes. These walkthroughs become the committed end-to-end suite in Phase 7.
+
+**Fixes found:**
+- On a phone, the "Start with doors and windows" card stayed over the room after furniture was placed and hid it. Placing furniture now counts as choosing to skip.
+- The phone's selected-item chip covered the room's width label. It now sits above the toolbar.
+- The phone's properties sheet covered the item being edited. The plan now slides up just enough to keep it visible.
+- The phone's furniture sheet wasn't a dialog for assistive technology: no dialog role, no focus move, no Escape. It now behaves like the other dialogs.
+- A dialog's delayed autofocus could pull the cursor back to the first field if you had already tapped another one. Typing into the second field immediately after opening went wrong 2 times in 30 before the fix and 0 times in 30 after.
+
+### D-28 · 2026-12-31 · Phase 5 (Space Analysis) complete
+
+**Done when (PLAN §5):** AC-07 is shown in the UI, and metrics are withheld for invalid layouts.
+**Evidence (browser walkthrough, 28 steps, desktop and 375 px phone):**
+- AC-07: 2 m² and 1 m² items in a 4 × 5 m room show Floor 20.00 m², Furniture 3.00 m², Free 17.00 m², and a donut announced as "15% of the floor is occupied".
+- "Space analysis" saves first. If that save fails, it stays in the editor with the error and keeps the changes (tested with the save-failure test control).
+- An overlapping layout keeps the floor area, withholds furniture, free and the donut with the reason, and lists the overlap. "Show me" returns to the editor with that item selected.
+- No sideways scrolling on the phone.
+
+**Fixes found:**
+- Withheld numbers showed "—", which screen readers read as "dash", or not at all. The tooltip explaining why is often not announced. They now include hidden text: "not available until the placement problems are fixed".
+- On phones, "20.00 m²" wrapped onto two lines in the narrow metric boxes. Values now stay on one line, checked from 0.25 m² up to the largest possible room (10000.00 m²).

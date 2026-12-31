@@ -311,6 +311,8 @@ export function Dialog({
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const t = setTimeout(() => {
+      // Don't take focus back if the person already clicked or tapped into the dialog.
+      if (ref.current?.contains(document.activeElement)) return;
       const el = ref.current?.querySelector<HTMLElement>("[data-autofocus], input, select, textarea, button:not([data-close])");
       el?.focus();
     }, 20);
@@ -514,6 +516,29 @@ export function Sheet({
   modal?: boolean;
   maxHeight?: string;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  // A modal sheet acts like a dialog: focus moves in, Escape closes it, focus returns afterwards.
+  // A non-modal sheet (properties beside the canvas) leaves focus where the person is working.
+  useEffect(() => {
+    if (!open || !modal) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const t = setTimeout(() => {
+      if (ref.current?.contains(document.activeElement)) return;
+      ref.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    }, 20);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, [open, modal]);
+
   if (!open) return null;
   return (
     <div className={cx("fixed inset-0 z-40 flex flex-col justify-end lg:hidden", !modal && "pointer-events-none")}>
@@ -521,6 +546,10 @@ export function Sheet({
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       {modal && <div className="anim-fade absolute inset-0 bg-navy/25" aria-hidden onClick={onClose} />}
       <section
+        ref={ref}
+        data-sheet
+        role={modal ? "dialog" : undefined}
+        aria-modal={modal || undefined}
         aria-label={title}
         style={{ maxHeight }}
         className="anim-sheet pointer-events-auto relative flex flex-col rounded-t-2xl border-t border-line bg-white shadow-float"
