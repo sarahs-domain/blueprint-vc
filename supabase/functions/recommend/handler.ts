@@ -20,6 +20,8 @@ export interface Db {
 export interface Deps {
   env(name: string): string | undefined;
   fetch: typeof fetch;
+  /** Waits before the one retry (tests pass a no-op). */
+  sleep?: (ms: number) => Promise<void>;
   /** A client that acts as the caller (their token), so row-level security applies. */
   userClient(authorization: string): Db;
   log?: (msg: string) => void;
@@ -32,6 +34,9 @@ export const CORS = {
 };
 const DEFAULT_MODEL = "gemini-flash-latest";
 const GEMINI_TIMEOUT_MS = 20_000;
+/** Gemini's free tier often answers 503 "model overloaded" for a moment; one quick retry usually works. */
+const RETRY_STATUSES = new Set([500, 502, 503, 504]);
+const RETRY_DELAY_MS = 1_500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const json = (status: number, body: unknown) =>
@@ -47,6 +52,7 @@ interface ProjectRow {
 
 export function createHandler(deps: Deps) {
   const log = deps.log ?? (() => {});
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (req.method !== "POST") return fail(405, "Use POST.");
@@ -115,29 +121,39 @@ export function createHandler(deps: Deps) {
       openings: project.openings.map((o) => ({ ...o, offset: Number(o.offset), width: Number(o.width) })),
     };
 
-    let res: Response;
-    try {
-      res = await deps.fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const request = () =>
+      deps.fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
           contents: [{ role: "user", parts: [{ text: buildPrompt(input) }] }],
-          generationConfig: { responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA, temperature: 0.4, maxOutputTokens: 2048 },
+          generationConfig: { responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA, temperature: 0.6, maxOutputTokens: 2048 },
         }),
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       });
-    } catch (e) {
-      const timedOut = (e as Error)?.name === "TimeoutError";
-      log(`gemini request failed: ${timedOut ? "timeout" : (e as Error)?.name}`);
-      return fail(504, timedOut ? "The recommendation service didn't respond in time. Try again." : "Couldn't reach the recommendation service. Try again.");
+
+    let res: Response | null = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        res = await request();
+      } catch (e) {
+        const timedOut = (e as Error)?.name === "TimeoutError";
+        log(`gemini request failed: ${timedOut ? "timeout" : (e as Error)?.name}`);
+        return fail(504, timedOut ? "The recommendation service didn't respond in time. Try again." : "Couldn't reach the recommendation service. Try again.");
+      }
+      if (res.ok || !RETRY_STATUSES.has(res.status) || attempt === 2) break;
+      log(`gemini status ${res.status} (${await googleStatus(res)}), retrying once`);
+      await sleep(RETRY_DELAY_MS);
     }
-    if (!res.ok) {
-      log(`gemini status ${res.status}`); // never the key or the prompt
-      if (res.status === 429) return fail(503, "The recommendation service is busy right now. Try again in a minute.");
-      if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) return fail(502, "The recommendation service isn't set up correctly.");
+    if (!res!.ok) {
+      const status = res!.status;
+      log(`gemini status ${status} (${await googleStatus(res!)})`); // Google's error code only: never the key or the prompt
+      if (status === 429 || status === 503) return fail(503, "The recommendation service is busy right now. Try again in a minute.");
+      if (status === 400 || status === 401 || status === 403 || status === 404) return fail(502, "The recommendation service isn't set up correctly.");
       return fail(502, "The recommendation service had a problem. Try again.");
     }
+    res = res!;
 
     // 6. Usable reply?
     const body = (await res.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] } | null;
@@ -149,4 +165,11 @@ export function createHandler(deps: Deps) {
     }
     return json(200, { recommendations });
   };
+}
+
+/** Google's short error code ("UNAVAILABLE", "RESOURCE_EXHAUSTED"...) for the log; nothing else from the body. */
+async function googleStatus(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: { status?: unknown } } | null;
+  const code = body?.error?.status;
+  return typeof code === "string" && /^[A-Z_]{1,40}$/.test(code) ? code : "no code";
 }

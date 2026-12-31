@@ -27,6 +27,7 @@ const handler = createHandler({
     calls.push(call);
     return gemini(call);
   }) as typeof fetch,
+  sleep: async () => {},
   userClient: (authorization) => createClient(URL, ANON, { ...opts, global: { headers: { Authorization: authorization } } }) as unknown as Db,
 });
 
@@ -162,7 +163,8 @@ describe("AC-14: failures give a useful error and can be retried", () => {
     ["no key configured", () => { env.GEMINI_API_KEY = undefined; }, 503, /aren't set up yet/],
     ["Gemini rate-limited", () => { gemini = async () => new Response("{}", { status: 429 }); }, 503, /busy right now/],
     ["bad key", () => { gemini = async () => new Response("{}", { status: 403 }); }, 502, /isn't set up correctly/],
-    ["Gemini server error", () => { gemini = async () => new Response("{}", { status: 500 }); }, 502, /had a problem/],
+    ["Gemini server error twice", () => { gemini = async () => new Response("{}", { status: 500 }); }, 502, /had a problem/],
+    ["Gemini overloaded twice", () => { gemini = async () => new Response(JSON.stringify({ error: { status: "UNAVAILABLE" } }), { status: 503 }); }, 503, /busy right now/],
     ["timeout", () => { gemini = async () => { throw Object.assign(new Error("t"), { name: "TimeoutError" }); }; }, 504, /didn't respond in time/],
     ["network failure", () => { gemini = async () => { throw new TypeError("fetch failed"); }; }, 504, /Couldn't reach/],
     ["reply isn't JSON", () => { gemini = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Sure! Tips:" }] } }] })); }, 502, /unusable answer/],
@@ -174,5 +176,41 @@ describe("AC-14: failures give a useful error and can be retried", () => {
     const body = await res.json();
     expect(body.error).toMatch(message);
     expect(JSON.stringify(body)).not.toContain("test-key-not-real");
+  });
+});
+
+describe("one automatic retry when Gemini is briefly overloaded", () => {
+  it("a 503 followed by a good answer succeeds, with a single rate-limit claim", async () => {
+    let n = 0;
+    gemini = async () => (++n === 1 ? new Response(JSON.stringify({ error: { status: "UNAVAILABLE" } }), { status: 503 }) : geminiReply([{ title: "Second try", body: "Worked." }]));
+    const res = await call(ana.token, { projectId: project });
+    expect(res.status).toBe(200);
+    expect((await res.json()).recommendations[0].title).toBe("Second try");
+    expect(calls).toHaveLength(2);
+    expect((await service.from("ai_requests").select("id").eq("user_id", ana.id)).data).toHaveLength(1);
+  });
+
+  it("errors that a retry can't fix (bad key, Gemini's own rate limit) are not retried", async () => {
+    for (const status of [403, 429]) {
+      calls = [];
+      await service.from("ai_requests").delete().eq("user_id", ana.id);
+      gemini = async () => new Response("{}", { status });
+      await call(ana.token, { projectId: project });
+      expect(calls, String(status)).toHaveLength(1);
+    }
+  });
+
+  it("logs Google's short error code but never the key or the prompt", async () => {
+    const lines: string[] = [];
+    const h = createHandler({
+      env: (n) => env[n],
+      fetch: (async () => new Response(JSON.stringify({ error: { status: "UNAVAILABLE", message: "secret details test-key-not-real" } }), { status: 503 })) as unknown as typeof fetch,
+      sleep: async () => {},
+      log: (m) => lines.push(m),
+      userClient: (authorization) => createClient(URL, ANON, { ...opts, global: { headers: { Authorization: authorization } } }) as unknown as Db,
+    });
+    await h(new Request("http://local/recommend", { method: "POST", headers: { Authorization: `Bearer ${ana.token}` }, body: JSON.stringify({ projectId: project }) }));
+    expect(lines.join("\n")).toContain("UNAVAILABLE");
+    expect(lines.join("\n")).not.toMatch(/test-key-not-real|secret details|Desk|room_width/);
   });
 });
