@@ -101,6 +101,7 @@ The **Frontend Prototype phase (P) comes first** (team decision): we design and 
 16. *(2026-12-17)* Doors and windows added to scope (SPEC FR-03, §6, §7, AC-16). Door swing is an advisory heads-up, never invalidates metrics. Up to 20 openings per project. Openings are saved, duplicated and deleted together with the project.
 17. *(2026-12-17)* Mouse wheel zooms the canvas around the cursor; panning is by dragging empty space.
 18. *(2026-12-28)* Layout writes go only through the `save_project` / `duplicate_project` functions (DECISIONS D-20). The app switches to Supabase for accounts and data together; Phase 2's remaining work is admin polish and its own acceptance checks (D-21).
+19. *(2026-12-31)* Phase 7: browser tests run against the prototype build in CI (`npm run test:e2e`, with axe accessibility scans); the release adds a Content-Security-Policy (DECISIONS D-30, D-31).
 
 ## 7. Risks
 
