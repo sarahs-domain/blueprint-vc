@@ -340,6 +340,27 @@ function Editor({ project }: { project: Project }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Phone: the properties sheet covers the lower part of the canvas. Slide the plan up so the
+  // selected item stays visible above it (only as far as needed, never for desktop).
+  useEffect(() => {
+    if (desktop || !propsOpen || !activeId) return;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-plan-id="${CSS.escape(activeId)}"]`);
+      const sheet = document.querySelector("[data-sheet]");
+      if (!el || !sheet) return;
+      const item = el.getBoundingClientRect();
+      const sheetTop = sheet.getBoundingClientRect().top;
+      const margin = 16;
+      if (item.bottom <= sheetTop - margin) return;
+      const top = el.closest("main")?.getBoundingClientRect().top ?? 0;
+      // Centre the item in the visible strip between the top of the canvas and the sheet.
+      const target = (top + sheetTop) / 2;
+      const shift = target - (item.top + item.height / 2);
+      setView((v) => ({ ...v, panY: v.panY + shift }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [desktop, propsOpen, activeId, setView]);
+
   const zoomBy = (f: number) => setView((v) => ({ ...v, zoom: clampZoom(v.zoom * f) }));
   const fit = () => setView(() => ({ zoom: 1, panX: 0, panY: 0 }));
 
@@ -456,7 +477,8 @@ function Editor({ project }: { project: Project }) {
             compact={!desktop}
           />
 
-          {draft.openings.length === 0 && !setupSkipped ? (
+          {/* Once furniture is placed the person has chosen to start there: the card would only cover it. */}
+          {draft.openings.length === 0 && draft.items.length === 0 && !setupSkipped ? (
             <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center px-4">
               <section className="anim-pop w-full max-w-sm rounded-2xl border border-bluegray/70 bg-white/95 p-5 text-center shadow-float backdrop-blur" aria-label="Set up doors and windows">
                 <div className="mx-auto flex w-fit items-center gap-1 text-steel">
@@ -489,13 +511,13 @@ function Editor({ project }: { project: Project }) {
             </div>
           )}
 
-          {/* Mobile: selected item chip */}
+          {/* Mobile: selected item chip, just above the toolbar (at the top it covered the room's width label) */}
           {!desktop && (selected || selectedOpening) && !propsOpen && (
-            <div className="absolute inset-x-0 top-12 flex justify-center px-3">
+            <div className="absolute inset-x-0 bottom-[4.5rem] flex justify-center px-3">
               <button
                 type="button"
                 onClick={() => setPropsOpen(true)}
-                className="anim-pop flex items-center gap-2 rounded-full border border-line bg-white py-1.5 pr-3 pl-3.5 text-[13px] font-medium text-navy shadow-float"
+                className="anim-pop flex max-w-full items-center gap-2 rounded-full border border-line bg-white py-1.5 pr-3 pl-3.5 text-[13px] font-medium text-navy shadow-float"
               >
                 {selectedIssues.some((i) => i.severity === "problem") && <TriangleAlert className="size-3.5 text-danger" aria-hidden />}
                 {selected ? labels.get(selected.id) : doorLabels.get(selectedOpening!.id)}

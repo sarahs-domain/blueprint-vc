@@ -190,3 +190,24 @@ Commit links point to `sarahs-domain/blueprint-vc`.
 Removing the tolerance (EPS = 0) makes both noise tests fail, so they test what they claim.
 **Fix found:** an item with a non-finite position or size (NaN) passed every check silently, because every comparison with NaN is false. It's now flagged as out of bounds. The database already rejected such values, so this only hardens the editor against bad local state.
 **Note:** the server deliberately doesn't check overlaps or bounds: drafts with warnings can be saved (PLAN decision 7). It validates ranges and structure only.
+
+### D-27 · 2026-12-31 · Phase 4 (room editor) complete
+
+**Done when (PLAN §5):** AC-01, 06 and 08 pass, and the editor works on desktop and at 375 px.
+**Evidence (browser walkthrough, 28 steps, desktop and a 375 px touch phone, run three times in a row):**
+- AC-01: a 4 × 5 m room is drawn at exactly 4:5, with 20.00 m² shown.
+- AC-06: rotation swaps the on-plan size, in the panel and in the canvas's screen-reader label, and creates the expected overlap warning.
+- AC-08: save, then reload, gives back the identical layout.
+- Overlaps are drawn with a hatch pattern and explained in words, not shown by color alone.
+- Undo and redo with the keyboard; Shift+arrow moves the focused item 10 cm.
+- Unsaved changes: leaving inside the app asks first, and "Stay" keeps you in the editor. Closing or reloading the tab warns too.
+- Phone: no sideways scrolling; the furniture sheet opens, closes with Escape and places items; finger drag moves items; rotate and save work; toolbar buttons are at least 32 px.
+
+The existing 42-step walkthrough still passes. These walkthroughs become the committed end-to-end suite in Phase 7.
+
+**Fixes found:**
+- On a phone, the "Start with doors and windows" card stayed over the room after furniture was placed and hid it. Placing furniture now counts as choosing to skip.
+- The phone's selected-item chip covered the room's width label. It now sits above the toolbar.
+- The phone's properties sheet covered the item being edited. The plan now slides up just enough to keep it visible.
+- The phone's furniture sheet wasn't a dialog for assistive technology: no dialog role, no focus move, no Escape. It now behaves like the other dialogs.
+- A dialog's delayed autofocus could pull the cursor back to the first field if you had already tapped another one. Typing into the second field immediately after opening went wrong 2 times in 30 before the fix and 0 times in 30 after.

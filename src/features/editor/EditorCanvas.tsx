@@ -434,6 +434,7 @@ export function EditorCanvas({
               return (
                 <g
                   key={o.id}
+                  data-plan-id={o.id}
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSel}
@@ -497,6 +498,7 @@ export function EditorCanvas({
               return (
                 <g
                   key={it.id}
+                  data-plan-id={it.id}
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSel}
